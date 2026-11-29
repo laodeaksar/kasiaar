@@ -171,6 +171,7 @@ Aplikasi menyimpan data dalam beberapa tabel (tabel adalah lembar data seperti E
 - **Empty-state** (tampilan saat data masih kosong) yang informatif: setiap daftar atau tabel yang belum berisi data menampilkan ikon, penjelasan singkat, dan petunjuk atau tombol untuk langkah berikutnya (misalnya "Belum ada barang. Tambahkan barang pertama.").
 - **Loading-state** (tampilan saat data dimuat) memakai *skeleton*, yaitu bentuk abu-abu yang meniru tampilan data, agar layar tidak kosong atau melompat saat data dimuat.
 - Kolom password menampilkan **indikator kekuatan** (Lemah, Sedang, Kuat) dan **popover** berisi daftar syarat di atas isian: syarat yang belum terpenuhi berwarna merah, yang sudah terpenuhi berwarna hijau.
+- Daftar data tampil sebagai **tabel di komputer** dan **kartu di HP**, dengan kolom pencarian dan pembagian halaman (20 baris per halaman).
 
 ## 6. Tech-Stack dan Konvensi Pengembangan
 
@@ -220,6 +221,7 @@ Tech-stack ini ditetapkan oleh Project Owner dan **menggantikan** rekomendasi aw
 - **Layout responsive**: navbar di atas dan sidebar untuk navigasi, menyesuaikan ukuran layar HP dan komputer.
 - **Empty-state**: komponen reusable berisi ikon (lucide-react), judul, penjelasan singkat, dan tombol aksi bila relevan.
 - **Loading-state**: komponen skeleton (daisyUI) yang dipakai ulang untuk tabel, daftar, dan form.
+- **Data-table reusable**: satu komponen daftar untuk semua halaman (akun kasir, barang, riwayat barang masuk, riwayat transaksi, utang). Tampil sebagai tabel di komputer dan kartu di HP, dengan pencarian dan pembagian halaman. Pencarian dan halaman tersimpan di alamat halaman (URL) sehingga tetap ada saat halaman disegarkan. Setiap daftar hanya menentukan kolomnya sendiri.
 
 **Struktur folder**
 

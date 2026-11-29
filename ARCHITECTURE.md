@@ -59,7 +59,7 @@ src/
   components/
     atoms/                # tombol, ikon, badge, input dasar, skeleton
     molecules/            # label + field, page-header, header-button, empty-state
-    organisms/            # form barang, tabel barang, keranjang kasir, modal
+    organisms/            # form barang, data-table, keranjang kasir, modal
     templates/            # kerangka halaman
   server/
     api/                  # aplikasi Hono (route per fitur)
@@ -136,6 +136,7 @@ Aturan berikut harus ditegakkan di Hono API (bukan hanya di form):
 | Form fields | Satu set kolom isian yang dipakai ulang di semua form. Jenis: teks, password, angka, rupiah, nomor telepon, pilihan, dan tanggal. |
 | Indikator kekuatan password | Bagian dari kolom password: bar bertingkat dan teks Lemah, Sedang, atau Kuat, berwarna token tema. Lihat 8.3. |
 | Popover syarat password | Daftar syarat melayang di atas isian, merah jika belum terpenuhi dan hijau jika terpenuhi. Lihat 8.3. |
+| Data-table | Satu komponen daftar untuk semua halaman: tabel di desktop, kartu di HP, pencarian dan halaman di URL. Lihat 8.4. |
 | Form tambah/edit | Satu form untuk tambah dan edit. Kosong saat tambah, terisi saat edit. |
 | page-header | Judul halaman yang seragam. |
 | header-button | Tombol aksi utama halaman di dalam page-header (misalnya Tambah Barang, Catat Barang Masuk, Tambah Kasir, Simpan di Pengaturan). |
@@ -250,6 +251,39 @@ Kolom password (di form akun kasir) menampilkan indikator kekuatan dan popover s
 | 12 karakter atau lebih | Disarankan |
 
 Form login tidak menampilkan indikator maupun popover.
+
+### 8.4 Data-Table Reusable
+
+Satu komponen `DataTable` (organism) dipakai oleh **semua halaman daftar**. Dibangun di atas TanStack React Table. Halaman hanya mendefinisikan **kolom** (di file `columns.tsx` pada folder fitur itu) dan **sumber data** (dari folder `queries`). Jangan membuat tabel sendiri per halaman.
+
+| Bagian | Fungsi |
+|---|---|
+| `DataTable` | Mode server-side (pembagian halaman dan pencarian dikerjakan server). Tampil sebagai **tabel di desktop** dan **kartu di HP**. |
+| `DataTablePagination` | Kontrol halaman: sebelumnya, berikutnya, nomor halaman, dan total data. |
+| `DataTableSearch` | Kolom pencarian dengan jeda ketik (debounce) agar server tidak dipanggil di setiap ketukan. |
+| `DataTableToolbar` | Wadah di atas daftar: pencarian, filter (bila ada), dan aksi tambahan. |
+| `DataTableStates` | Skeleton saat memuat, empty-state saat kosong, dan tampilan error dengan tombol coba lagi. |
+| `cells` | Sel siap pakai: rupiah, tanggal, badge status (aktif atau nonaktif, Lunas atau Utang), angka dengan satuan, dan aksi baris. |
+
+**Aturan:**
+- **Server-side:** server mengembalikan satu halaman data beserta total. Ukuran halaman **20 baris**.
+- **State di URL:** pencarian (`q`), `halaman`, dan filter lain (misalnya `status`) disimpan sebagai parameter alamat dan divalidasi dengan skema Valibot lewat `validateSearch` TanStack Router. Nilainya bertahan saat halaman disegarkan. Mengubah pencarian atau filter mengembalikan ke halaman 1.
+- **Data lewat `queries`:** komponen tidak memanggil server. Setelah mutation berhasil, daftar dimuat ulang.
+- **Tampilan HP:** tiap baris menjadi kartu. Definisi kolom menandai kolom mana yang menjadi judul kartu dan nilai utama, detail lain tampil kecil di bawahnya, aksi di pojok kartu.
+- **Keadaan:** memuat memakai skeleton (varian baris tabel di desktop dan kartu di HP). Kosong memakai empty-state dengan dua pesan berbeda: belum ada data (dengan tombol tambah bila relevan) dan hasil pencarian kosong. Gagal memakai tampilan error.
+- Hanya token tema daisyUI, tanpa warna tetap.
+
+**Parameter URL per halaman:**
+
+| Halaman | Parameter |
+|---|---|
+| Akun Kasir | `q`, `halaman`, `status` (aktif, nonaktif, semua) |
+| Barang | `q`, `halaman` |
+| Riwayat Barang Masuk | `q` (nama barang), `halaman` |
+| Riwayat Transaksi | `halaman` |
+| Utang | `q` (nama pembeli), `halaman`, `status` (belum lunas sebagai bawaan, atau semua), `pembeli` (pembeli yang sedang dibuka) |
+
+Filter lain hanya ditambah jika diminta Project Owner.
 
 ## 9. Konfigurasi dan Lingkungan
 

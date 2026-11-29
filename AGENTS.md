@@ -39,6 +39,7 @@ Catatan Redact: masih versi 0. Ikuti panduan setup resminya untuk TanStack Start
 - Gunakan `page-header` dan `header-button` untuk setiap halaman. header-button berisi aksi utama halaman itu.
 - Dukung dark mode dengan toggle ringkas di navbar dan di sidebar.
 - Setiap daftar atau tabel wajib punya empty-state yang informatif: ikon, penjelasan singkat, dan tombol langkah berikutnya bila ada.
+- Semua daftar memakai satu `DataTable` reusable (`ARCHITECTURE.md` bagian 8.4): tabel di desktop, kartu di HP, pencarian dan halaman tersimpan di URL. Jangan membuat tabel sendiri per halaman. Tiap fitur hanya mendefinisikan `columns.tsx`.
 - Setiap data yang dimuat wajib punya loading-state berupa skeleton, bukan layar kosong atau teks "Loading".
 
 **Struktur folder**
