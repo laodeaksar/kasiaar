@@ -58,6 +58,34 @@ TanStack Start + TanStack Redact, TanStack Router (SSR) + Router SSR Query, Reac
 - Perubahan tabel lewat migrasi Drizzle.
 - Nama tabel mengikuti `PRD.md` bagian 6 (huruf kecil dengan garis bawah).
 - Bobot `kategori_penilaian` dalam satu penugasan mengajar harus berjumlah 100 persen.
+- Tabel `pengaturan_sekolah` (satu baris) menyimpan pengaturan Admin. **Jangan mengisi nilai bawaan** untuk rentang nilai, batas ketuntasan, aturan remedial, dan aturan Sakit/Izin. Fitur yang bergantung padanya menampilkan empty state dengan tautan ke halaman pengaturan.
+- Hanya satu tahun ajaran yang boleh aktif. Fitur Guru tidak bisa dipakai sebelum ada tahun ajaran aktif.
+
+### Data (React Query)
+- **Pintu tunggal data:** semua komunikasi antara layar dan API lewat TanStack React Query. *Query* dipakai untuk **membaca** data, *mutation* untuk **menyimpan, mengubah, dan menghapus** data.
+- **Tanpa panggilan langsung:** komponen dan halaman tidak memanggil API sendiri. Semuanya lewat query dan mutation yang ditulis di folder `queries/` milik fitur itu.
+- **Kunci query (query key):** disusun dari nama fitur, jenis data, dan parameter (termasuk pencarian, urutan, halaman, dan filter dari URL), ditulis sekali per fitur. Tujuannya agar data yang berbeda tidak saling menimpa.
+- **Data awal di server (SSR):** data halaman disiapkan di server lewat queryClient dari router context, sehingga halaman langsung tampil berisi data.
+- **Mutation berhasil:** (1) segarkan query yang terkait, (2) tampilkan toast berhasil, (3) kembali ke halaman sebelumnya sesuai aturan setelah Simpan.
+- **Mutation gagal:** tampilkan toast gagal, tetap di form, isian tidak dihapus.
+- **Status tampilan:** sedang memuat → Loading state (skeleton). Data kosong → Empty state. Saat mutation berjalan → tombol Simpan dinonaktifkan agar tidak terkirim dua kali.
+- **Error akses:** jawaban server "belum login" mengarahkan ke `/masuk`. Jawaban "tidak berhak" menampilkan halaman tanpa akses.
+
+### Struktur folder
+Ikuti `ARCHITECTURE.md` bagian 9. Proyek sudah ada, jadi sesuaikan dengan struktur yang ada dan jangan memindahkan file tanpa izin.
+- `routes/` hanya halaman yang tipis: penjagaan akses, `validateSearch`, dan memanggil fitur.
+- `features/<nama-fitur>/` berisi tampilan per fitur (`components/` dan `queries/`).
+- `components/` berisi komponen umum yang tidak tahu soal fitur.
+- `shared/` berisi aturan Zod, konstanta, dan tipe yang dipakai layar dan server.
+- `server/modules/<nama-fitur>/` berisi handler dan service (aturan bisnis). Rumus kehadiran dan pembobotan nilai ditulis di sini, bukan di komponen.
+- Fitur tidak boleh mengimpor fitur lain. `server/` tidak boleh mengimpor `features/`, `components/`, atau `routes/`.
+- Nama file dan folder kode: kebab-case bahasa Inggris. Jangan membuat folder untuk fitur Tahap 2 dan 3.
+
+### Routes pengaturan
+- `/pengaturan` (menu, sesuai peran) dan `/pengaturan/akun` (semua peran).
+- Admin: `/pengaturan/sekolah`, `/pengaturan/tahun-ajaran`, `/pengaturan/penilaian`, `/pengaturan/presensi`, `/pengaturan/pengguna`.
+- Guru dan Wali Kelas: `/pengaturan/kategori-penilaian`.
+- Kepala Sekolah dan Siswa hanya `/pengaturan/akun`. Route lain menampilkan halaman tanpa akses, dan server juga memeriksa peran.
 - Presensi pada tanggal yang sama diperbarui, bukan digandakan.
 
 ### Perilaku saat menyimpan
@@ -104,12 +132,13 @@ Syarat kata sandi: minimal 8 karakter, huruf besar, huruf kecil, angka, simbol. 
 1. Siapkan proyek, tema, dan komponen reusable.
 2. Database (hanya tabel MVP) dan Better Auth.
 3. Login, router context, dan penjagaan halaman berdasarkan peran.
-4. Data dasar (kelas, siswa, mata pelajaran, penugasan guru).
-5. Jadwal mengajar sederhana.
-6. Jurnal mengajar dan presensi.
-7. Input dan rekap nilai.
-8. Ekspor PDF/Excel.
-9. Dashboard (jadwal hari ini, grafik kehadiran, pemantauan kelengkapan).
+4. Pengaturan: `/pengaturan/akun`, `/ganti-kata-sandi`, `/pengaturan/sekolah`, `/pengaturan/tahun-ajaran`, `/pengaturan/penilaian`, `/pengaturan/presensi`, `/pengaturan/pengguna`.
+5. Data dasar (kelas, siswa, mata pelajaran, penugasan guru).
+6. Jadwal mengajar sederhana.
+7. Jurnal mengajar dan presensi.
+8. Input dan rekap nilai, termasuk `/pengaturan/kategori-penilaian`.
+9. Ekspor PDF/Excel.
+10. Dashboard (jadwal hari ini, grafik kehadiran, pemantauan kelengkapan).
 
 Berhenti dan tanyakan jika menemukan tanda `[...]` yang menghalangi langkah berikutnya.
 
@@ -123,6 +152,7 @@ Berhenti dan tanyakan jika menemukan tanda `[...]` yang menghalangi langkah beri
 - [ ] Komponen reusable dipakai, tidak ada duplikat.
 - [ ] Halaman dengan filter memakai `validateSearch`.
 - [ ] Setelah Simpan kembali ke halaman sebelumnya.
+- [ ] Tidak ada panggilan API langsung dari komponen: semua lewat query dan mutation di `queries/` milik fitur.
 - [ ] Tampilan nyaman di HP, tema terang dan gelap berfungsi.
 - [ ] Tidak ada layanan berbayar, tidak ada rahasia tertulis di proyek.
 - [ ] Tidak ada data karangan. Semua `[...]` yang belum terjawab sudah ditanyakan.
