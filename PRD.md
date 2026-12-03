@@ -1,239 +1,247 @@
-# PRD: Aplikasi Web Pencatatan Stok Sembako
+# PRD: Aplikasi Web Administrasi Guru
 
-*Dokumen spesifikasi fungsional untuk AI Coding Builder (Cursor, Bolt.new, Lovable). Bagian bertanda `[...]` belum diinformasikan dan perlu dilengkapi oleh Project Owner. Jangan mengarang isinya.*
-
-Dokumen terkait: `ARCHITECTURE.md` (rancangan teknis) dan `AGENTS.md` (aturan kerja untuk AI Agent).
+*Dokumen spesifikasi untuk AI Coding Builder (Cursor, Bolt.new, Lovable). Bagian bertanda `[...]` belum diinformasikan dan perlu dilengkapi oleh Project Owner. Jangan mengarang isinya.*
 
 ## 1. Ringkasan Produk
 
-Aplikasi web sederhana untuk toko sembako yang membantu mencatat **barang masuk**, melayani **penjualan di kasir**, dan mencatat **utang pembeli**.
+Aplikasi web administrasi guru yang membantu perencanaan pembelajaran, pelaksanaan kelas harian, dan pengolahan nilai siswa, dengan acuan **Kurikulum Merdeka**.
 
-**Masalah yang diselesaikan:** pencatatan barang masuk dan utang pembeli sering terlupa, sehingga stok tidak akurat dan utang sulit ditagih.
-
-**Nama aplikasi:** Kasiar (nilai awal). Admin dapat mengubah nama ini lewat menu Pengaturan.
-
-**Perangkat utama:** HP dan komputer. Tampilan **responsive** (menyesuaikan ukuran layar).
+- **Jenjang pendidikan:** `[Jenjang belum ditentukan: SD/SMP/SMA/SMK]`
+- **Masalah yang diselesaikan:** `[Masalah utama belum dijelaskan]`
+- **Platform:** Web (bisa dibuka lewat browser di HP maupun laptop).
+- **Peran pengguna:** Guru, Wali Kelas, Kepala Sekolah, Admin, dan Siswa.
+- **Perkiraan pengguna:** sekitar 20 orang, sudah termasuk siswa.
 
 ## 2. Target Pengguna
 
-- **Kasir** (pengguna utama): memakai aplikasi setiap hari untuk mencatat barang masuk, transaksi penjualan, dan utang.
-- **Admin**: pemilik toko. Membuat, mengubah, dan menonaktifkan akun kasir. Akun admin dibuat lewat *seed* (skrip penyiapan data awal yang dijalankan developer), bukan lewat aplikasi. Admin juga dapat mengakses semua fitur kasir.
-- **Jumlah kasir:** 1 (nilai awal). Admin dapat mengubah batas jumlah kasir lewat menu Pengaturan. Batas hanya menghitung akun kasir **aktif**, akun nonaktif tidak dihitung. [Belum ditentukan: apa yang terjadi jika batas diturunkan di bawah jumlah akun aktif yang ada. AI Builder wajib bertanya kepada Project Owner saat mengerjakan bagian ini]
+### Guru
+- Mengelola kelas dan mata pelajaran yang diampu sendiri: jurnal, absensi, dan nilai.
+
+### Wali Kelas
+- Guru yang juga bisa melihat rekap nilai dan absensi **lintas mata pelajaran** untuk kelas perwaliannya.
+
+### Kepala Sekolah
+- Peran terpisah dari Admin. Memantau kelengkapan administrasi guru dan melihat data (hanya membaca).
+
+### Admin
+- Peran terpisah dari Kepala Sekolah. Mengelola data dasar (kelas, siswa, mata pelajaran, penugasan guru) dan membuat akun Guru dan Siswa beserta kata sandinya.
+- Admin juga boleh **melihat** jurnal, presensi, dan nilai.
+- Akun Admin **pertama** dibuat lewat *seed* (skrip yang dijalankan sekali untuk mengisi data awal ke database). Setelah itu Admin membuat akun Admin lain dan akun Kepala Sekolah. Email dan kata sandi awal diambil dari pengaturan lingkungan, tidak ditulis di dalam kode. `[Usulan, perlu konfirmasi]`
+
+### Siswa
+- Hanya **melihat** nilai dan absensi miliknya sendiri.
+- Akun dibuat oleh Admin, bukan mendaftar sendiri (lihat bagian 5).
+- Login memakai **NISN** dan kata sandi dari Admin.
 
 ## 3. User Flow
 
-### 3.1 Masuk ke Aplikasi
-1. Kasir membuka aplikasi lewat browser.
-2. Pengguna masuk (login) dengan **username dan password** akun masing-masing. Akun tidak bisa didaftarkan sendiri, hanya dibuat oleh admin.
-3. Kasir diarahkan ke halaman utama berisi tiga menu: **Barang Masuk**, **Kasir**, **Utang**. Admin melihat dua menu tambahan: **Akun Kasir** dan **Pengaturan**.
+### Alur Guru
+1. Guru **login** (masuk dengan email dan kata sandi dari Admin).
+2. Guru melihat Dashboard berisi jadwal mengajar hari ini.
+3. Guru memilih jadwal atau kelas yang sedang berlangsung.
+4. Guru mengisi **jurnal mengajar**, mencatat **presensi** siswa, lalu menekan **Simpan**.
+5. Di akhir penilaian, guru menginput nilai siswa dan melihat rekapnya.
+6. Bila perlu, guru mengunduh laporan dalam format PDF atau Excel.
 
-### 3.2 Mencatat Barang Masuk
-1. Kasir memilih menu **Barang Masuk**.
-2. Kasir memilih barang dari daftar, atau menambah barang baru jika belum ada.
-3. Kasir mengisi jumlah barang yang masuk dan tanggal masuk.
-4. Kasir menekan **Simpan**. Stok barang bertambah otomatis.
+### Alur Wali Kelas
+1. Wali kelas login lalu membuka menu **Kelas Perwalian**.
+2. Wali kelas melihat rekap nilai dan absensi semua mata pelajaran di kelasnya (hanya membaca).
 
-### 3.3 Melayani Penjualan (Kasir Sederhana)
-1. Kasir memilih menu **Kasir**.
-2. Kasir menambahkan barang yang dibeli beserta jumlahnya. Jika jumlah melebihi stok (termasuk saat stok nol), aplikasi menampilkan **peringatan** dalam bentuk modal konfirmasi (modal di tengah layar). Penjualan barang tersebut **tidak boleh dilanjutkan** (diblokir) sampai jumlahnya disesuaikan dengan stok.
-3. Aplikasi menghitung total harga secara otomatis.
-4. Kasir memilih cara bayar: **Lunas** atau **Utang**.
-5. Jika **Lunas**, transaksi disimpan dan stok berkurang otomatis.
-6. Jika **Utang**, kasir memilih atau menambah nama pembeli, lalu transaksi disimpan sebagai utang. Stok tetap berkurang.
+### Alur Kepala Sekolah
+1. Login lalu membuka Dashboard pemantauan.
+2. Melihat guru mana yang sudah dan belum mengisi jurnal, absensi, dan nilai.
+3. Melihat data (hanya membaca).
 
-### 3.4 Mencatat dan Melunasi Utang
-1. Kasir memilih menu **Utang**.
-2. Kasir melihat daftar pembeli yang berutang beserta sisa utangnya.
-3. Kasir memilih seorang pembeli untuk melihat rincian utangnya.
-4. Saat pembeli membayar, kasir mencatat jumlah pembayaran. Sisa utang berkurang otomatis.
-5. Jika sisa utang nol, status pembeli menjadi **Lunas**.
+### Alur Admin
+1. Login lalu membuka menu pengelolaan.
+2. Mengelola data dasar kelas, siswa, mata pelajaran, dan penugasan guru.
+3. Membuat akun Guru dan Siswa, lalu men-generate kata sandinya.
 
-### 3.5 Admin Mengelola Akun Kasir
-1. Admin login, lalu memilih menu **Akun Kasir**.
-2. Admin melihat daftar akun kasir.
-3. Admin menambah akun baru dengan mengisi username dan password.
-4. Admin mengubah akun yang sudah ada (misalnya mengganti username atau password).
-5. Admin dapat **menonaktifkan** akun kasir (misalnya kasir yang sudah tidak bekerja). Akun nonaktif tidak bisa login, dan riwayat transaksinya tetap tersimpan. Akun tidak dihapus dan dapat **diaktifkan kembali** oleh admin.
-6. Kasir memakai username dan password tersebut untuk login.
-
-Akun admin pertama dibuat lewat *seed*. Kasir **tidak bisa** mengganti password sendiri. Password kasir hanya bisa diubah oleh admin.
-
-### 3.6 Admin Mengatur Aplikasi
-1. Admin memilih menu **Pengaturan**.
-2. Admin mengubah **nama aplikasi** (nilai awal: Kasiar).
-3. Admin mengubah **batas jumlah akun kasir** (nilai awal: 1).
-4. Admin menekan **Simpan**. Perubahan langsung berlaku.
+### Alur Siswa
+1. Siswa login dengan **NISN** dan kata sandi dari Admin.
+2. Siswa membuka menu Nilai atau Absensi miliknya.
+3. Siswa tidak bisa mengubah data dan tidak bisa melihat data siswa lain.
 
 ## 4. Fitur
 
-### 4.1 Fitur MVP (Wajib Ada di Rilis Pertama)
+> Pembagian MVP dan fitur masa depan di bawah adalah **usulan** agar AI Builder fokus pada alur inti terlebih dahulu. `[Perlu konfirmasi Project Owner]`
 
-AI Builder diminta mengerjakan **hanya** fitur di bagian ini terlebih dahulu.
+### 4.1 Fitur MVP (Wajib ada di rilis pertama)
 
-**A. Masuk dan Keluar Akun**
-- Pengguna (kasir dan admin) bisa login dan logout memakai username dan password.
+1. **Login dan hak akses per peran**: Guru, Wali Kelas, Kepala Sekolah, Admin, dan Siswa melihat menu dan data sesuai perannya (disebut *Role-Based Access*, yaitu pembagian hak akses berdasarkan peran). Pengguna bisa mengganti kata sandi sendiri, dan **wajib** menggantinya saat login pertama.
+2. **Data dasar**: Admin mengelola daftar kelas, siswa, mata pelajaran, dan penugasan guru ke kelas (*CRUD*, yaitu tambah, lihat, ubah, hapus). Admin juga membuat akun Guru dan Siswa serta men-**generate** kata sandinya.
+3. **Jadwal mengajar mingguan sederhana**: guru melihat jadwal mengajarnya per hari.
+4. **Jurnal mengajar harian**: form cepat berisi tanggal, kelas, materi yang diajarkan, catatan kejadian khusus, dan refleksi pembelajaran.
+5. **Presensi siswa**: pencatatan Hadir, Sakit, Izin, Alpa per mata pelajaran, dengan persentase kehadiran bulanan dan per semester dihitung otomatis.
+6. **Input dan rekap nilai**: nilai formatif (tugas harian, kuis) dan sumatif (tengah dan akhir semester) dengan pembobotan otomatis.
+7. **Ekspor PDF/Excel**: jurnal mengajar, rekap absensi, dan daftar nilai siap cetak.
+8. **Dashboard ringkasan**: jadwal hari ini dan grafik kehadiran siswa.
 
-**B. Data Barang**
-- Tambah, lihat, ubah, dan hapus barang (istilah teknisnya CRUD, yaitu empat operasi dasar pada data).
-- Data per barang: nama barang, satuan, harga jual, dan stok saat ini. Harga beli **tidak dicatat dan tidak ditampilkan** di versi pertama.
-- Satuan yang tersedia:
-  - **kg**: untuk barang yang dibeli eceran.
-  - **butir**: untuk telur eceran.
-  - **rak**: untuk telur.
-  - **pcs**.
-  - **karung**: untuk beras, dengan ukuran 50 kg, 25 kg, 10 kg, dan 5 kg per karung.
-- Setiap ukuran karung dicatat sebagai **barang terpisah** (misalnya satu barang untuk karung 50 kg, satu untuk 25 kg, dan seterusnya), masing-masing dengan stok sendiri.
-- **Rak** dan **butir** adalah barang yang berbeda dengan stok sendiri. Tidak ada konversi stok otomatis antar barang, termasuk rak ke butir dan karung ke kg.
+### 4.2 Fitur Masa Depan (JANGAN dikerjakan dulu)
 
-**C. Catat Barang Masuk**
-- Form untuk mencatat barang masuk: barang, jumlah, tanggal.
-- Riwayat barang masuk bisa dilihat dalam bentuk daftar.
-- Stok bertambah otomatis setelah disimpan.
+**Tahap 2**
 
-**D. Kasir Sederhana**
-- Pilih barang dan jumlah, total dihitung otomatis.
-- Pilihan pembayaran: Lunas atau Utang.
-- Stok berkurang otomatis setelah transaksi disimpan.
-- Riwayat transaksi bisa dilihat dalam bentuk daftar.
+- Catatan sikap dan konseling (karakter, pelanggaran tata tertib, prestasi non-akademik)
+- Kalender akademik dengan hari efektif sekolah dan hari libur nasional
+- Bank materi ajar (presentasi, modul PDF, tautan video, LKPD)
+- Dashboard progres ketercapaian materi
 
-**E. Catat Utang**
-- Daftar pembeli yang berutang dan total sisa utang masing-masing.
-- Rincian utang per pembeli (tanggal dan barang yang diutang).
-- Catat pembayaran utang (bisa dicicil).
-- Data per pembeli: nama dan nomor telepon (**opsional**, boleh dikosongkan).
+**Tahap 3**
 
-**F. Kelola Akun Kasir (khusus admin)**
-- Admin membuat akun kasir baru (username dan password), selama jumlah kasir aktif belum mencapai batas.
-- Admin mengubah akun kasir.
-- Password harus memenuhi aturan password di bagian 5 (password Lemah ditolak).
-- Admin menonaktifkan akun kasir (bukan menghapus) dan dapat mengaktifkannya kembali, selama batas jumlah kasir aktif belum tercapai.
-- Kasir tidak memiliki menu ini dan tidak bisa mengganti password sendiri.
+- Penyusunan perangkat ajar: Capaian Pembelajaran (CP), Alur Tujuan Pembelajaran (ATP), Modul Ajar, Program Semester dan Tahunan
+- Bank soal dan kisi-kisi
+- Analisis butir soal (tingkat kesukaran dan daya pembeda) serta daftar siswa untuk remedial atau pengayaan
+- Supervisi digital yang lebih lengkap untuk Kepala Sekolah/pengawas
+- `[Fitur lain yang Anda inginkan]`
 
-**G. Pengaturan (khusus admin)**
-- Mengubah nama aplikasi (nilai awal: Kasiar).
-- Mengubah batas jumlah akun kasir (nilai awal: 1).
-- Kasir tidak memiliki menu ini.
-
-### 4.2 Fitur Masa Depan (JANGAN Dikerjakan Sekarang)
-
-- Cetak atau kirim struk penjualan.
-- Pengingat penagihan utang lewat WhatsApp.
-- Peringatan otomatis saat stok hampir habis.
-- Laporan harian atau bulanan (penjualan, laba, stok), termasuk grafik.
-- Pengaturan hak akses yang lebih rinci selain pembagian admin dan kasir.
-- Pindai barcode.
-- Pencatatan data pemasok (supplier).
-- [Fitur lain dari Project Owner]
+> **Instruksi untuk AI Builder:** Kerjakan hanya Fitur MVP. Jangan membuat fitur dari daftar Masa Depan.
 
 ## 5. Panduan Logika Aplikasi
 
-**Penyimpanan data (database)**
+- **Login:** Staf (Guru, Kepala Sekolah, Admin) masuk dengan **email** dan kata sandi. Siswa masuk dengan **NISN** dan kata sandi. Saat tombol Masuk ditekan, cocokkan dengan data akun. Jika cocok, arahkan ke Dashboard sesuai peran. Jika tidak cocok, tampilkan pesan "Email/NISN atau kata sandi salah". `[Usulan: satu kolom isian berlabel Email atau NISN untuk semua pengguna]`
+- **Akun dan kata sandi:** Tidak ada pendaftaran mandiri. Akun Guru dan Siswa dibuat oleh Admin. Saat Admin menekan tombol Generate, sistem membuat kata sandi acak yang memenuhi semua syarat pada bagian 7.5, menampilkannya **satu kali** beserta tombol Salin, lalu menyimpannya dalam bentuk terenkripsi. Jika pengguna lupa kata sandi, Admin men-generate kata sandi baru. `[Usulan, perlu konfirmasi: tampil satu kali dan reset lewat generate ulang]`
+- **Ganti kata sandi:** Semua pengguna boleh mengganti kata sandinya sendiri lewat halaman Ganti Kata Sandi (`/ganti-kata-sandi`). Kata sandi hasil generate **wajib diganti saat login pertama**: sistem mencatat status wajib ganti, dan selama status itu aktif pengguna hanya bisa membuka halaman Ganti Kata Sandi. Form berisi kata sandi lama, kata sandi baru, dan konfirmasi kata sandi baru, dengan Password strength indicator dan Password requirements popover. Setelah berhasil, status wajib ganti dicabut dan pengguna masuk ke Dashboard. Status wajib ganti juga berlaku setelah Admin men-generate ulang kata sandi, dan untuk akun Admin dari seed. `[Usulan, perlu konfirmasi]`
+- **Pembatasan akses:** Guru hanya melihat dan mengubah data kelas dan mata pelajaran yang ia ampu. Wali Kelas hanya **membaca** data kelas perwaliannya. Kepala Sekolah **membaca** semua data dan memantau kelengkapan. Admin mengelola data dasar dan akun pengguna. Admin juga boleh melihat jurnal, presensi, dan nilai. Siswa hanya membaca data dirinya sendiri.
+- **Jurnal mengajar:** Saat guru memilih jadwal dan menekan Simpan, simpan tanggal, kelas, mata pelajaran, materi, catatan kejadian, dan refleksi sebagai satu entri jurnal.
+- **Presensi:** Saat guru memilih kelas, mata pelajaran, dan tanggal, tampilkan daftar siswa. Saat Simpan ditekan, simpan status tiap siswa. Jika presensi tanggal itu sudah ada, perbarui, jangan buat data ganda.
+- **Persentase kehadiran:** Jumlah pertemuan siswa berstatus Hadir dibagi total pertemuan, dikali 100 persen, dihitung per bulan dan per semester. `[Belum ditentukan: apakah Sakit dan Izin dihitung sebagai hadir]`
+- **Pembobotan nilai:** Nilai akhir adalah jumlah dari nilai tiap komponen dikali bobotnya. `[Bobot formatif dan sumatif belum ditentukan]`. Tolak nilai kosong atau di luar rentang `[Rentang nilai belum ditentukan]`.
+- **Ekspor:** Saat tombol Unduh ditekan, buat file PDF atau Excel dari data yang sedang ditampilkan, memakai pustaka gratis (tanpa layanan berbayar).
+- **Pemantauan Kepala Sekolah:** Tampilkan status kelengkapan per guru: sudah atau belum mengisi jurnal, presensi, dan nilai pada periode yang dipilih.
+- **Konfirmasi hapus:** Sebelum menghapus data apa pun, tampilkan pesan konfirmasi.
+- **Tampilan:** Harus nyaman dipakai di layar HP.
+- **Setelah Simpan:** Saat data berhasil disimpan, tampilkan toast berhasil lalu kembalikan pengguna ke **halaman sebelumnya**, lengkap dengan pencarian, filter, dan nomor halaman yang tadi dipakai. Jika gagal, tetap di form, tampilkan toast gagal, dan jangan hapus isian pengguna. Pengecualian: setelah ganti kata sandi wajib saat login pertama, pengguna masuk ke Dashboard.
 
-Aplikasi menyimpan data dalam beberapa tabel (tabel adalah lembar data seperti Excel):
-- **Barang**: nama, satuan, harga jual, stok saat ini.
-- **Barang Masuk**: barang yang masuk, jumlah, tanggal, dicatat oleh siapa.
-- **Transaksi**: tanggal, total harga, status bayar (Lunas atau Utang), pembeli (jika utang), dicatat oleh siapa.
-- **Isi Transaksi**: barang, jumlah, dan harga per barang pada transaksi tertentu.
-- **Pembeli**: nama dan nomor telepon (opsional).
-- **Pembayaran Utang**: pembeli, jumlah dibayar, tanggal.
-- **Pengguna**: username, password (disimpan secara aman, tidak dalam bentuk teks biasa), peran (admin atau kasir), dan status (aktif atau nonaktif).
-- **Pengaturan**: nama aplikasi dan batas jumlah akun kasir. Nilai awal (Kasiar dan 1) diisi saat *seed*.
+## 6. Struktur Data (Database)
 
-**Aturan perhitungan**
-- Saat **Barang Masuk** disimpan: stok barang yang dipilih **bertambah** sejumlah barang yang masuk.
-- Saat **Transaksi** disimpan: stok setiap barang **berkurang** sejumlah barang yang dibeli.
-- Total transaksi = jumlah dari (harga barang × jumlah) untuk semua barang di transaksi.
-- Sisa utang pembeli = total transaksi berstatus Utang dikurangi total pembayaran utang pembeli tersebut.
-- Jika sisa utang mencapai nol, tampilkan status **Lunas**.
+Database menyimpan semua data aplikasi dalam tabel-tabel yang saling terhubung (disebut *database relasional*, memakai PostgreSQL). Berikut daftar tabel dan tahap pengerjaannya.
 
-**Aturan validasi (pengecekan input)**
-- Jumlah barang tidak boleh nol atau negatif.
-- Jika jumlah yang dijual melebihi stok yang tersedia (termasuk saat stok nol), tampilkan **peringatan** dalam bentuk modal konfirmasi kepada kasir (berisi nama barang dan stok yang tersedia), dan **blokir** penjualannya (tidak boleh dilanjutkan).
-- Hanya admin yang boleh membuat, mengubah, dan menonaktifkan akun kasir.
-- Akun yang nonaktif tidak bisa login.
-- Akun kasir baru tidak bisa dibuat, dan akun nonaktif tidak bisa diaktifkan kembali, jika jumlah kasir aktif sudah mencapai batas.
-- Username tidak boleh kembar.
-- Pembayaran utang tidak boleh melebihi sisa utang.
-- Transaksi berstatus Utang wajib memiliki nama pembeli.
+| Tabel | Isi data | Tahap |
+| --- | --- | --- |
+| users | Akun pengguna: NIP (boleh kosong), nama, email, kata sandi terenkripsi, peran | MVP |
+| tahun_ajaran | Tahun ajaran dan semester, dengan penanda yang sedang aktif | MVP |
+| kelas | Nama kelas, tingkat, tahun ajaran, dan wali kelasnya | MVP |
+| mata_pelajaran | Kode dan nama mata pelajaran | MVP |
+| siswa | NISN, nama, jenis kelamin, status aktif | MVP |
+| anggota_kelas | Siswa mana berada di kelas mana pada tahun ajaran tertentu | MVP |
+| pengampu_mapel | Guru mana mengajar mata pelajaran apa di kelas mana | MVP |
+| jadwal_mengajar | Hari, jam mulai, dan jam selesai untuk tiap penugasan mengajar | MVP |
+| jurnal_mengajar | Tanggal, pertemuan ke berapa, materi, catatan kejadian, refleksi | MVP |
+| presensi_siswa | Status Hadir, Sakit, Izin, Alpa per siswa di tiap jurnal | MVP |
+| kategori_penilaian | Jenis penilaian (misalnya Tugas Harian, SAS) beserta bobot persennya | MVP |
+| asesmen | Satu sesi ulangan atau tugas: judul, tanggal, batas ketercapaian | MVP |
+| nilai_siswa | Nilai awal, nilai remedial, nilai akhir, dan catatan per siswa | MVP |
+| catatan_sikap | Catatan positif, pelanggaran, atau konseling siswa | Tahap 2 |
+| perangkat_ajar | CP/ATP, Modul Ajar, Prota, Prosem, LKPD beserta status review | Tahap 3 |
 
-**Aturan password**
-- Berlaku saat admin membuat akun kasir, saat admin mengubah password kasir, dan untuk password admin di *seed*. Form login **tidak** memeriksa kekuatan password.
-- **Syarat wajib:** minimal 8 karakter, dan tidak sama dengan atau mengandung username.
-- **Syarat disarankan:** kombinasi huruf besar dan huruf kecil, mengandung angka, mengandung simbol (misalnya ! @ #), dan panjang 12 karakter atau lebih.
-- **Tingkat kekuatan:** **Lemah** jika ada syarat wajib yang belum terpenuhi. **Sedang** jika syarat wajib terpenuhi dan kurang dari 3 syarat disarankan terpenuhi. **Kuat** jika syarat wajib terpenuhi dan minimal 3 syarat disarankan terpenuhi.
-- Password **Lemah ditolak**. Pemeriksaan dilakukan di layar dan diulang di server.
+### Hubungan Antar Tabel
 
-**Tampilan**
-- Antarmuka sederhana, tombol besar, dan minim langkah agar cepat dipakai di kasir. Warna dan gaya mengikuti tema daisyUI terang dan gelap yang sudah ditetapkan (dominan biru, sudut membulat). Detail tema ada di `ARCHITECTURE.md` bagian 8.1.
-- Teks aplikasi dalam Bahasa Indonesia.
-- Tampilan **responsive**: nyaman dipakai di HP maupun komputer. Navigasi memakai navbar dan sidebar.
-- Mendukung mode gelap (dark mode) dengan tombol pengalih yang ringkas, tersedia di navbar dan di sidebar.
-- **Empty-state** (tampilan saat data masih kosong) yang informatif: setiap daftar atau tabel yang belum berisi data menampilkan ikon, penjelasan singkat, dan petunjuk atau tombol untuk langkah berikutnya (misalnya "Belum ada barang. Tambahkan barang pertama.").
-- **Loading-state** (tampilan saat data dimuat) memakai *skeleton*, yaitu bentuk abu-abu yang meniru tampilan data, agar layar tidak kosong atau melompat saat data dimuat.
-- Kolom password menampilkan **indikator kekuatan** (Lemah, Sedang, Kuat) dan **popover** berisi daftar syarat di atas isian: syarat yang belum terpenuhi berwarna merah, yang sudah terpenuhi berwarna hijau.
-- Daftar data tampil sebagai **tabel di komputer** dan **kartu di HP**, dengan kolom pencarian dan pembagian halaman (20 baris per halaman).
+- **pengampu_mapel adalah pusat relasi.** Jadwal, jurnal, dan kategori penilaian semuanya merujuk ke satu penugasan mengajar (guru + kelas + mata pelajaran + tahun ajaran), sehingga data tidak diulang di setiap catatan harian.
+- **Siswa dan kelas dipisah lewat anggota_kelas.** Saat kenaikan kelas, data siswa tidak tertimpa dan arsip nilai serta absensi tahun lalu tetap utuh.
+- **Presensi menempel pada jurnal.** Setiap pertemuan punya satu jurnal, dan presensi tiap siswa disimpan di bawah jurnal itu.
+- **Nilai mengikuti rantai:** penugasan mengajar → kategori penilaian → asesmen → nilai siswa.
+- **Kolom perangkat_ajar di jurnal dibiarkan kosong** pada MVP, karena tabel perangkat_ajar baru dibuat di Tahap 3.
 
-## 6. Tech-Stack dan Konvensi Pengembangan
+### Catatan untuk AI Builder
 
-Tech-stack ini ditetapkan oleh Project Owner dan **menggantikan** rekomendasi awal (Vercel, serta Supabase/Firebase untuk database dan login). Seluruh pustaka gratis dipakai (*open source*). Biaya hanya mungkin muncul dari tempat hosting dan database, yang harus dipilih dari paket gratis (*free tier*).
+- Gunakan database **PostgreSQL** (tersedia gratis di Supabase, lihat bagian 7).
+- Buat hanya tabel yang bertanda **MVP**. Tabel Tahap 2 dan 3 jangan dibuat dulu.
+- Pastikan bobot semua kategori penilaian dalam satu penugasan mengajar berjumlah 100 persen.
+- Peran **Wali Kelas** tidak disimpan sebagai peran akun, melainkan ditentukan dari kolom wali kelas di tabel kelas.
+- Peran akun: admin, kepala_sekolah, guru, dan **siswa** (tambahkan peran siswa ke daftar peran pada ERD). Akun siswa dihubungkan ke tabel `siswa` lewat **NISN**, dan NISN dipakai sebagai pengenal login siswa. Cara teknis agar siswa bisa login dengan NISN (bukan email) ditentukan AI Builder, tetap memakai Better Auth.
+- `[Aturan nilai remedial belum ditentukan: apakah menggantikan nilai awal atau dibatasi nilai maksimal tertentu]`
 
-### 6.1 Tech-Stack
+## 7. Tech-Stack dan Komponen
 
-| Kebutuhan | Teknologi | Penjelasan sederhana |
-|---|---|---|
-| Kerangka aplikasi | TanStack React Start | Fondasi aplikasi: halaman, perpindahan antarhalaman (routing), dan sisi server dalam satu proyek. |
-| Mesin tampilan | [TanStack Redact](https://tanstack.com/redact/latest) | Pengganti mesin React yang lebih kecil, sehingga aplikasi lebih ringan diunduh. Kode komponen React tetap sama. |
-| Formulir | TanStack React Form + Valibot | Mengelola isian form. Valibot memeriksa apakah isian valid (misalnya jumlah tidak boleh negatif). |
-| Tabel | TanStack React Table | Menampilkan data dalam tabel (daftar barang, riwayat, utang). |
-| Pengambilan data | TanStack React Query | Mengambil dan menyimpan data ke server, serta menyimpan hasilnya sementara (cache) agar tampilan cepat. |
-| Grafik | [TanStack Charts](https://tanstack.com/charts/latest/docs/overview) | Pembuat grafik. Tidak dipakai di MVP, disiapkan untuk laporan di masa depan. |
-| Tampilan | Tailwind CSS + daisyUI | Pengatur gaya tampilan dan kumpulan komponen siap pakai (tombol, modal, dll). |
-| Ikon | lucide-react | Kumpulan ikon untuk tombol dan menu. |
-| Login | Better Auth | Mengurus akun dan proses masuk dengan username dan password (autentikasi), serta peran admin dan kasir. |
-| Pintu data (API) | Hono | Penghubung antara tampilan dan database: menerima permintaan dan mengembalikan data. Dipasang di dalam proyek TanStack Start yang sama. |
-| Penghubung database | Drizzle | Menyusun struktur tabel dan membaca/menulis data dengan aman. |
-| Database | PostgreSQL (lewat Supabase) | Tempat semua data stok, transaksi, dan utang disimpan. |
-| Hosting | Vercel (paket gratis) | Membuat aplikasi bisa diakses lewat alamat web. |
+### 7.1 Tech-Stack Gratis (Rp0)
 
-**Hal yang perlu diperhatikan:**
+| Kebutuhan | Teknologi | Keterangan |
+| --- | --- | --- |
+| Dasar aplikasi | TanStack Start + TanStack Redact | Redact adalah versi React yang lebih ringan, sehingga aplikasi lebih cepat dimuat |
+| Halaman dan navigasi | TanStack Router (mode SSR) | SSR = halaman disiapkan di server sebelum dikirim ke browser |
+| Penghubung SSR dan data | TanStack React Router SSR Query | Menghubungkan Router yang dirender di server dengan React Query |
+| Pengambilan data | TanStack React Query | Mengambil dan menyimpan sementara (cache) data dari server |
+| Formulir | TanStack React Form | Mengelola isian dan pemeriksaan form |
+| Tabel data | TanStack React Table | Tabel dengan urutan, pencarian, dan halaman |
+| State bersama | TanStack React Store | Menyimpan data yang dipakai banyak halaman, misalnya tema |
+| Grafik | TanStack Charts | Untuk grafik kehadiran di Dashboard |
+| Server API | Hono | Kerangka server yang ringan |
+| Akses database | Drizzle | Penghubung antara aplikasi dan database (disebut *ORM*) |
+| Database | PostgreSQL | Tersedia gratis di Supabase (free tier) |
+| Login | Better Auth | Menangani akun, kata sandi, dan sesi login |
+| Validasi data | Zod + @hono/zod-validator | Memeriksa data yang masuk sebelum disimpan |
+| Tampilan | Tailwind CSS + DaisyUI | Gaya dan komponen siap pakai |
+| Ikon | Lucide | Kumpulan ikon |
+| Hosting | Vercel | Tersedia gratis (free tier) untuk proyek kecil |
 
-- **Redact**: sesuai situs resminya, Redact mendukung TanStack Start. Redact masih versi 0 dan bekerja tanpa pembagian waktu render (time slicing) seperti React biasa. AI Builder diminta mengikuti panduan setup Redact untuk TanStack Start dan memberi tahu Project Owner jika ada pustaka yang tidak cocok.
-- **Charts**: TanStack Charts sudah memiliki API stabil sejak versi 1.0. Dipakai hanya jika fitur laporan dikerjakan.
-- **Supabase** dipakai hanya sebagai tempat database PostgreSQL. Login tetap memakai Better Auth, bukan fitur login bawaan Supabase. Batasan paket gratisnya (misalnya kuota dan kebijakan proyek yang lama tidak aktif) perlu dicek di situs resmi Supabase.
-- **Vercel**: ketentuan paket gratis Vercel, termasuk apakah boleh dipakai untuk usaha (komersial), perlu dicek di situs resmi Vercel sebelum aplikasi dipakai di toko.
+> **Catatan:** Supabase hanya dipakai sebagai tempat PostgreSQL. Login ditangani Better Auth, bukan Supabase Auth. Perkiraan pengguna sekitar **20 orang, sudah termasuk siswa**, sehingga paket gratis seharusnya cukup. Batasnya bisa berubah, jadi cek halaman resmi tiap layanan.
 
-### 6.2 Konvensi Pengembangan
+> **Instruksi untuk AI Builder:** Tabel `users` pada Struktur Data **digabung** dengan tabel pengguna milik Better Auth, jadi hanya ada satu sistem akun. Kolom tambahan dari ERD (NIP dan peran) ditambahkan ke tabel pengguna tersebut, sedangkan kata sandi dikelola Better Auth sehingga tidak perlu kolom kata sandi sendiri.
 
-**Alur data**
+**Aturan:** Jangan memakai layanan berbayar tanpa persetujuan Project Owner.
 
-- React Query menjadi jembatan antara tampilan dan server. Semua pengambilan data (query) dan perubahan data (mutation, yaitu simpan, ubah, hapus) lewat React Query.
-- Halaman (routes) tidak memanggil server langsung. Halaman mengakses query dan mutation hanya lewat satu folder `queries`.
-- Data sesi login dan pengelola data React Query (queryClient) dibagikan ke seluruh halaman lewat `createRootRouteWithContext` (pintu utama yang menyediakan data bersama untuk semua halaman).
+### 7.2 Komponen Reusable (dipakai ulang di semua halaman)
 
-**Komponen yang dipakai ulang**
+| Komponen | Perilaku |
+| --- | --- |
+| Modal | Di HP muncul dari bawah layar, di desktop muncul di tengah layar |
+| use-confirm | Dialog konfirmasi dari Modal, **selalu di tengah** layar baik di HP maupun desktop. Ikon, warna, dan teks menyesuaikan kondisi: hapus data (ikon sampah, tombol merah), peringatan (ikon peringatan), atau konfirmasi biasa (ikon info) |
+| Toast | Notifikasi singkat setelah aksi (berhasil atau gagal). Di HP muncul di tengah atas layar, di desktop di pojok kanan atas |
+| Page header dan header button | Judul halaman beserta tombol aksi di sampingnya, misalnya Tambah atau Unduh |
+| Data table | Tabel standar dengan pencarian, urutan, dan pembagian halaman. Otomatis menampilkan empty state saat kosong dan loading state saat memuat |
+| Empty state | Ikon dan pesan singkat saat data masih kosong |
+| Loading state | Tampilan kerangka abu-abu (skeleton) saat data sedang dimuat |
+| Form fields | Kolom isian standar (teks, angka, tanggal, pilihan) dengan label dan pesan error yang seragam |
+| Password strength indicator | Batang kekuatan kata sandi di bawah kolom password, dengan label tingkat (Lemah, Sedang, Kuat). Warnanya mengikuti tema: merah, kuning, hijau. Berubah langsung saat pengguna mengetik |
+| Password requirements popover | Kotak kecil berisi daftar syarat kata sandi, muncul saat kolom password dipilih. Syarat yang **belum terpenuhi** memakai ikon bulat kosong. Syarat yang **sudah terpenuhi** memakai ikon bulat dengan tanda centang berwarna hijau. Berubah langsung saat pengguna mengetik |
+| Theme toggle | Tombol ganti tema terang atau gelap |
 
-- **Modal reusable**: satu komponen modal. Di HP muncul dari bawah layar (bottom), di desktop muncul di tengah (middle).
-- **Konfirmasi** (misalnya hapus data dan peringatan stok): memakai modal yang sama, selalu di tengah layar, baik di HP maupun desktop. Setiap konfirmasi menampilkan **ikon sesuai kondisinya** (peringatan, bahaya, informasi, atau konfirmasi biasa), dengan warna yang mengikuti tema.
-- **Form fields reusable**: satu set kolom isian yang dipakai ulang di semua form (teks, password, angka, rupiah, nomor telepon, pilihan, dan tanggal). Kolom password memiliki indikator kekuatan dan popover syarat (lihat Aturan password di bagian 5).
-- **Satu form untuk Tambah dan Edit**: form yang sama dipakai untuk keduanya. Kosong saat tambah, terisi data lama saat edit.
-- **page-header dan header-button**: komponen judul halaman yang seragam. Setiap halaman memiliki header-button untuk aksi utama halaman itu (misalnya Tambah Barang, Catat Barang Masuk, Tambah Kasir, atau Simpan di Pengaturan).
-- **Dark mode**: aplikasi mendukung tampilan gelap dengan tombol pengalih (toggle) yang ringkas (compact), diletakkan di navbar dan di sidebar.
-- **Layout responsive**: navbar di atas dan sidebar untuk navigasi, menyesuaikan ukuran layar HP dan komputer.
-- **Empty-state**: komponen reusable berisi ikon (lucide-react), judul, penjelasan singkat, dan tombol aksi bila relevan.
-- **Loading-state**: komponen skeleton (daisyUI) yang dipakai ulang untuk tabel, daftar, dan form.
-- **Data-table reusable**: satu komponen daftar untuk semua halaman (akun kasir, barang, riwayat barang masuk, riwayat transaksi, utang). Tampil sebagai tabel di komputer dan kartu di HP, dengan pencarian dan pembagian halaman. Pencarian dan halaman tersimpan di alamat halaman (URL) sehingga tetap ada saat halaman disegarkan. Setiap daftar hanya menentukan kolomnya sendiri.
+> **Instruksi untuk AI Builder:** Buat komponen ini lebih dulu, lalu pakai di semua halaman. Jangan membuat versi tersendiri di tiap halaman.
 
-**Struktur folder**
+### 7.3 Status Halaman di Alamat URL
 
-- Komponen disusun dengan pola *atomic* dan diberi nama sesuai fungsinya (semantic): komponen kecil (atoms, misalnya tombol), gabungan kecil (molecules, misalnya label + kolom isian), dan bagian besar (organisms, misalnya form barang atau tabel). Struktur folder mengikuti `ARCHITECTURE.md` bagian 3.
+Pencarian, urutan, nomor halaman, dan filter (misalnya kelas, mata pelajaran, tanggal, atau semester) disimpan di bagian akhir alamat halaman (disebut *search params*, yaitu bagian setelah tanda tanya di URL). Dengan begitu halaman tetap sama setelah di-refresh, bisa di-bookmark, dan tombol Kembali di browser berfungsi.
 
-## 7. Hal yang Masih Perlu Dilengkapi
+> **Instruksi untuk AI Builder:** Setiap halaman yang punya pencarian, filter, atau pembagian halaman wajib memakai `validateSearch` dari TanStack Router dengan Zod untuk memeriksa nilai di URL. Nilai yang tidak valid (misalnya halaman minus atau tanggal rusak) diganti dengan nilai bawaan, bukan menampilkan error. Data table membaca dan menulis kondisinya lewat URL ini.
 
-- [ ] Apa yang terjadi jika batas jumlah kasir diturunkan di bawah jumlah akun aktif yang ada
+### 7.4 Data Bersama Lewat Router Context
 
-## 8. Catatan untuk AI Coding Builder
+Data yang dibutuhkan banyak halaman disediakan **sekali** di akar aplikasi lewat `createRootRouteWithContext` dari TanStack Router, lalu bisa dipakai semua halaman tanpa diambil berulang. Isinya antara lain:
 
-- Kerjakan **hanya fitur MVP** di bagian 4.1, urut dari Login, Akun Kasir dan Pengaturan, Data Barang, Barang Masuk, Kasir, lalu Utang.
-- Ikuti aturan perhitungan dan validasi di bagian 5.
-- Gunakan hanya tech-stack dan layanan gratis di bagian 6.
-- Jangan mengarang data atau aturan pada bagian bertanda `[...]`. Tanyakan kepada Project Owner terlebih dahulu.
+- **Session**: data login saat ini, yaitu siapa yang sedang masuk beserta perannya (dari Better Auth).
+- **queryClient**: pengelola data milik React Query, dibutuhkan agar data bisa disiapkan di server (SSR).
+- `[Data bersama lain bila ada]`
+
+> **Instruksi untuk AI Builder:** Ambil session satu kali saat halaman dibuka, lalu teruskan lewat context. Jangan mengambil session ulang di tiap halaman. Halaman yang butuh login memeriksa session dari context sebelum tampil: jika belum login, arahkan ke halaman Masuk. Jika perannya tidak berhak, tampilkan halaman tanpa akses. Menu dan tombol juga membaca peran dari context agar tampilannya sesuai peran (Guru, Wali Kelas, Kepala Sekolah, Admin, Siswa).
+
+### 7.5 Aturan Kata Sandi
+
+Syarat kata sandi ditampilkan lewat Password requirements popover dan Password strength indicator. Syarat yang berlaku:
+
+- Minimal 8 karakter
+- Mengandung huruf besar
+- Mengandung huruf kecil
+- Mengandung angka
+- Mengandung simbol
+
+> **Instruksi untuk AI Builder:** Daftar syarat di popover dan penilaian di indicator harus memakai aturan yang sama. Aturan yang sama juga diperiksa di server dengan Zod, karena pemeriksaan di layar saja bisa dilewati. Komponen ini dipakai di semua form yang mengisi kata sandi, yaitu form Ganti Kata Sandi. Kata sandi hasil generate oleh Admin juga **harus memenuhi semua syarat** di atas.
+
+### 7.6 Tema Tampilan
+
+Aplikasi memiliki dua tema DaisyUI, yaitu terang dan gelap.
+
+- **Terang** adalah tema bawaan. **Gelap** dipakai otomatis jika perangkat pengguna diatur ke mode gelap, dan bisa diganti manual lewat Theme toggle.
+- Warna utama bernuansa **biru**. Status memakai hijau (berhasil), kuning (peringatan), merah (error), dan biru muda (info).
+- Sudut komponen membulat, tampilan datar tanpa bayangan dan tanpa efek tekstur.
+
+> **Instruksi untuk AI Builder:** Pakai file `theme.css` yang dilampirkan bersama dokumen ini apa adanya. Jangan mengubah nilai warna atau menambah tema lain. Semua warna komponen (termasuk indicator kata sandi dan toast) harus mengambil dari warna tema, bukan warna yang ditulis langsung.
+
+## 8. Hal yang Masih Perlu Dilengkapi
+
+- `[Jenjang dan nama sekolah]`
+- `[Masalah utama yang ingin diselesaikan]`
+- `[Konfirmasi pembagian MVP, Tahap 2, dan Tahap 3]`
+- `[Bobot nilai formatif dan sumatif]`
+- `[Apakah Sakit dan Izin dihitung hadir]`
+- `[Aturan nilai remedial]`
+- `[Rentang nilai dan batas ketuntasan]`
