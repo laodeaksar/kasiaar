@@ -1,309 +1,203 @@
-# ARCHITECTURE: Aplikasi Web Pencatatan Stok Sembako
+# ARCHITECTURE: Aplikasi Web Administrasi Guru
 
-Dokumen ini menjelaskan rancangan teknis berdasarkan `PRD.md`. Fitur yang dikerjakan hanya fitur MVP di PRD bagian 4.1. Bagian bertanda `[...]` belum diputuskan dan tidak boleh diisi dengan tebakan.
+*Dokumen ini menjelaskan susunan teknis aplikasi. Sumber kebenaran fitur ada di `PRD.md`. Jika ada yang bertentangan, ikuti `PRD.md`. Bagian bertanda `[...]` belum diputuskan: jangan mengarang, tanyakan ke Project Owner.*
 
 ## 1. Gambaran Umum
 
-Satu proyek TanStack Start yang berisi tampilan (React dengan Redact) dan sisi server. API dibuat dengan Hono dan dipasang di dalam proyek yang sama. Data disimpan di PostgreSQL (Supabase) lewat Drizzle. Login ditangani Better Auth. Nama aplikasi dibaca dari pengaturan di database, bukan ditulis tetap di kode.
+Aplikasi web satu proyek yang terdiri dari tampilan (frontend), API (backend), dan database. Perkiraan pengguna sekitar 20 orang (termasuk siswa), jadi arsitektur sengaja dibuat sederhana dan bisa berjalan di layanan gratis.
 
 ```
-Browser (React / Redact)
-   |  React Query (queries + mutations)
-   v
-Routes TanStack Start  --->  Hono API (/api/*)  --->  Drizzle  --->  PostgreSQL (Supabase)
-   ^                              |
-   |                              +--> Better Auth (sesi login)
-   +--- context root: session + queryClient
+Browser (HP / laptop)
+   │
+   ▼
+TanStack Start (Router SSR + Redact)  ──►  Hono API  ──►  Drizzle  ──►  PostgreSQL (Supabase)
+   │                                          │
+   └── Better Auth (login & sesi) ◄───────────┘
 ```
 
-Seluruh aplikasi di-host di Vercel (paket gratis).
+> **Hono berjalan di dalam TanStack Start.** Frontend dan API berada dalam satu proyek dan satu deployment di Vercel. Cara pemasangan teknisnya ditentukan AI Builder, dengan syarat tidak ada server terpisah.
 
 ## 2. Tech-Stack
 
 | Lapisan | Teknologi |
-|---|---|
-| Kerangka aplikasi | TanStack React Start |
-| Mesin tampilan | TanStack Redact |
-| Form dan validasi | TanStack React Form + Valibot |
+| --- | --- |
+| Dasar aplikasi | TanStack Start + TanStack Redact |
+| Routing dan SSR | TanStack Router (mode SSR) + TanStack React Router SSR Query |
+| Data dari server | TanStack React Query |
+| Form | TanStack React Form |
 | Tabel | TanStack React Table |
-| Data fetching | TanStack React Query |
-| Grafik (bukan MVP) | TanStack Charts |
-| Styling | Tailwind CSS + daisyUI |
-| Ikon | lucide-react |
-| Autentikasi | Better Auth |
-| API | Hono (di dalam proyek Start) |
-| ORM dan migrasi | Drizzle |
-| Database | PostgreSQL di Supabase (hanya sebagai database) |
-| Hosting | Vercel |
+| State bersama | TanStack React Store |
+| Grafik | TanStack Charts |
+| API | Hono |
+| Validasi | Zod + @hono/zod-validator |
+| Akses database | Drizzle |
+| Database | PostgreSQL (Supabase, free tier) |
+| Login | Better Auth |
+| Tampilan | Tailwind CSS + DaisyUI |
+| Ikon | Lucide |
+| Hosting | Vercel (free tier) |
 
-Catatan:
-- Redact masih versi 0. Ikuti panduan setup Redact untuk TanStack Start di https://tanstack.com/redact/latest. Situs tersebut menyebut dependensi server perlu dibundel agar memakai runtime yang sama dengan aplikasi. Jika ada pustaka yang tidak cocok, laporkan ke Project Owner.
-- Supabase **tidak** dipakai untuk login. Login memakai Better Auth.
+Aturan: tidak ada layanan berbayar tanpa persetujuan Project Owner.
 
-## 3. Struktur Folder (Usulan)
+## 3. Lapisan Aplikasi
 
-Komponen memakai pola atomic dengan nama semantik. Struktur di bawah sudah disetujui Project Owner.
+### 3.1 Frontend
+- Halaman dirender di server (SSR) lalu dilanjutkan di browser.
+- Data diambil lewat React Query. Data awal halaman disiapkan di server lewat integrasi Router SSR Query.
+- Form memakai React Form, tabel memakai React Table (dibungkus komponen Data table).
+- Seluruh UI memakai komponen reusable (lihat bagian 7), bukan versi tersendiri di tiap halaman.
 
-```
-src/
-  routes/                 # halaman (TanStack Start). Hanya menyusun tampilan,
-                          # data diambil lewat folder queries
-  queries/                # SATU-SATUNYA pintu akses data untuk routes
-    products.ts           # query + mutation barang
-    stock-entries.ts      # barang masuk
-    sales.ts              # transaksi kasir
-    customers.ts          # pembeli
-    debts.ts              # utang dan pembayaran utang
-    users.ts              # akun kasir (hanya admin)
-    settings.ts           # pengaturan aplikasi (hanya admin yang mengubah)
-  components/
-    atoms/                # tombol, ikon, badge, input dasar, skeleton
-    molecules/            # label + field, page-header, header-button, empty-state
-    organisms/            # form barang, data-table, keranjang kasir, modal
-    templates/            # kerangka halaman
-  server/
-    api/                  # aplikasi Hono (route per fitur)
-    db/
-      schema/             # definisi tabel Drizzle
-      migrations/         # hasil migrasi
-      seed/               # skrip pembuat akun admin pertama
-    auth/                 # konfigurasi Better Auth
-  validators/             # skema Valibot (dipakai form dan API)
-  lib/                    # util umum (format rupiah, tanggal, kekuatan password)
-```
+### 3.2 Backend (API)
+- Hono menyediakan endpoint untuk semua operasi data.
+- Setiap endpoint memeriksa: (1) apakah pengguna sudah login, (2) apakah perannya berhak, (3) apakah data yang diminta miliknya (misalnya guru hanya data kelas yang ia ampu).
+- Setiap data masuk divalidasi dengan Zod sebelum diproses.
+- Pembatasan akses **wajib** dilakukan di server. Menyembunyikan menu di layar saja tidak cukup.
 
-## 4. Alur Data
+### 3.3 Database
+- PostgreSQL dengan Drizzle sebagai penghubung (ORM).
+- Perubahan struktur tabel dilakukan lewat migrasi Drizzle, bukan diubah manual.
+- Supabase hanya dipakai sebagai tempat PostgreSQL, **bukan** Supabase Auth.
 
-1. **Router root** dibuat dengan `createRootRouteWithContext`. Context-nya berisi dua hal: **session** (data login) dan **queryClient** (pengelola cache React Query). Semua halaman mengakses keduanya dari context ini.
-2. **Routes tidak memanggil server langsung.** Routes hanya memakai fungsi dari folder `queries` (query untuk membaca, mutation untuk menyimpan/ubah/hapus).
-3. **Folder `queries`** memanggil Hono API. Setelah mutation berhasil, cache terkait di-invalidate agar daftar ikut diperbarui.
-4. **Hono API** memeriksa sesi login, memvalidasi input dengan skema Valibot, lalu memanggil Drizzle.
-5. **Skema Valibot yang sama** dipakai di form (sisi browser) dan di API (sisi server) agar aturan validasi tidak berbeda.
+## 4. Autentikasi dan Hak Akses
 
-## 5. Model Data (Usulan)
+- Login ditangani **Better Auth**.
+- Tabel `users` pada ERD **digabung** dengan tabel pengguna Better Auth. Hanya ada satu sistem akun. NIP dan peran menjadi kolom tambahan di tabel itu. Kata sandi dikelola Better Auth.
+- **Tidak ada pendaftaran mandiri.** Akun Guru dan Siswa dibuat oleh Admin. Kata sandi dibuat lewat fitur **Generate** di sisi server (acak, memenuhi aturan kata sandi), ditampilkan ke Admin satu kali dengan tombol Salin, lalu disimpan terenkripsi lewat Better Auth. Reset kata sandi dilakukan Admin dengan generate ulang. `[Usulan, perlu konfirmasi]`
+- Peran akun: admin, kepala_sekolah, guru, dan **siswa**. Admin dan Kepala Sekolah adalah dua peran terpisah.
+- **Ganti kata sandi:** semua pengguna boleh mengganti kata sandi sendiri (`/ganti-kata-sandi`). Kata sandi hasil generate **wajib diganti saat login pertama**, juga setelah generate ulang dan untuk akun Admin dari seed `[Usulan]`. Statusnya disimpan sebagai kolom tambahan di tabel pengguna Better Auth.
+- **Login:** staf (guru, kepala sekolah, admin) memakai email dan kata sandi. Siswa memakai **NISN** dan kata sandi. Akun siswa dihubungkan ke tabel `siswa` lewat NISN. Cara teknis agar siswa bisa login dengan NISN (bukan email) ditentukan AI Builder, tetap memakai Better Auth. `[Usulan: satu kolom isian Email atau NISN di halaman Masuk]`
+- Akun Admin **pertama** dibuat lewat **seed** (skrip sekali jalan yang mengisi data awal). Setelah itu, akun Admin lain dan Kepala Sekolah dibuat oleh Admin. Email dan kata sandi awal untuk seed diambil dari pengaturan lingkungan, bukan ditulis di kode, dan kata sandinya harus memenuhi aturan kata sandi. `[Usulan, perlu konfirmasi]`
+- **Wali Kelas** bukan peran akun. Statusnya ditentukan dari kolom wali kelas di tabel `kelas`.
 
-Tabel akun dan sesi dikelola oleh Better Auth, termasuk username, password (disimpan aman), peran (admin atau kasir), dan status (aktif atau nonaktif). Tabel aplikasi:
+### Matriks Hak Akses
 
-| Tabel | Isi utama |
-|---|---|
-| products (barang) | nama, satuan (kg, butir, rak, pcs, karung), harga jual, stok saat ini. Tiap ukuran karung adalah barang terpisah, begitu pula rak dan butir. Tidak ada konversi stok antar barang. Harga beli tidak dicatat. |
-| stock_entries (barang masuk) | product, jumlah, tanggal, dicatat oleh |
-| customers (pembeli) | nama, nomor telepon (opsional) |
-| sales (transaksi) | tanggal, total, status bayar (lunas/utang), customer (wajib jika utang), dicatat oleh |
-| sale_items (isi transaksi) | sale, product, jumlah, harga saat transaksi |
-| debt_payments (pembayaran utang) | customer, jumlah dibayar, tanggal, dicatat oleh |
-| settings (pengaturan) | nama aplikasi (nilai awal: Kasiar), batas jumlah akun kasir (nilai awal: 1). Hanya satu baris. |
+| Peran | Hak |
+| --- | --- |
+| Guru | Mengelola jurnal, presensi, dan nilai untuk kelas dan mata pelajaran yang ia ampu |
+| Wali Kelas | Guru, ditambah **hanya membaca** rekap lintas mata pelajaran untuk kelas perwaliannya |
+| Kepala Sekolah | **Hanya membaca** semua data dan memantau kelengkapan administrasi guru |
+| Admin | Mengelola data dasar, membuat akun Guru dan Siswa, serta men-generate kata sandinya. Boleh juga **melihat** jurnal, presensi, dan nilai. |
+| Siswa | Hanya membaca nilai dan absensi miliknya sendiri |
 
-Keputusan yang disarankan:
-- Simpan uang sebagai **bilangan bulat dalam rupiah**, bukan angka desimal, agar tidak ada selisih pembulatan.
-- Harga per barang disalin ke `sale_items` saat transaksi, supaya perubahan harga di kemudian hari tidak mengubah riwayat.
-- Sisa utang **dihitung** dari total transaksi berstatus utang dikurangi total `debt_payments`, bukan disimpan sebagai angka terpisah.
+## 5. Alur Data dan Routing
 
-## 6. Aturan Bisnis di Sisi Server
+### 5.1 Router Context
+Data bersama disediakan sekali di akar aplikasi lewat `createRootRouteWithContext`:
+- **Session**: siapa yang login dan perannya.
+- **queryClient**: pengelola data React Query.
 
-Aturan berikut harus ditegakkan di Hono API (bukan hanya di form):
+Session diambil satu kali saat halaman dibuka lalu diteruskan lewat context. Jangan mengambil ulang di tiap halaman.
 
-- Barang masuk disimpan: stok bertambah sejumlah barang yang masuk.
-- Transaksi disimpan: stok tiap barang berkurang sejumlah yang dibeli.
-- Perubahan stok dan pencatatan transaksi/barang masuk dilakukan dalam **satu transaksi database**, sehingga tidak ada kondisi setengah tersimpan.
-- Jumlah harus lebih dari nol.
-- Penjualan yang melebihi stok (termasuk stok nol) **ditolak** oleh API (tidak boleh dilanjutkan) dan memicu **peringatan** ke kasir. API mengembalikan informasi stok yang tersedia agar form bisa menampilkan peringatan.
-- Hanya admin yang boleh membuat, mengubah, dan menonaktifkan akun kasir.
-- Akun nonaktif ditolak saat login (sesi yang sedang aktif juga dicabut). Akun tidak dihapus agar riwayat transaksi tetap utuh.
-- Batas jumlah kasir hanya menghitung akun kasir **aktif**. Pembuatan akun kasir baru dan pengaktifan kembali akun nonaktif ditolak jika batas sudah tercapai. [Perilaku saat batas diturunkan di bawah jumlah akun aktif yang ada: belum ditentukan. Agent wajib bertanya kepada Project Owner saat mengerjakan bagian ini]
-- Hanya admin yang boleh mengubah pengaturan (nama aplikasi dan batas jumlah kasir).
-- Password baru atau yang diubah (akun kasir dan seed) ditolak jika tingkatnya Lemah. Pemeriksaan diulang di server.
-- Pembayaran utang tidak boleh melebihi sisa utang.
-- Transaksi berstatus utang wajib punya pembeli.
-- Semua endpoint selain login memerlukan sesi yang valid.
+### 5.2 Penjagaan Halaman
+- Belum login → arahkan ke halaman Masuk.
+- Peran tidak berhak → tampilkan halaman tanpa akses.
+- Status wajib ganti kata sandi aktif → arahkan ke halaman Ganti Kata Sandi. Halaman lain tidak bisa dibuka sampai selesai. Status ini dibawa lewat session di context.
+- Menu dan tombol membaca peran dari context agar sesuai peran.
 
-## 7. Autentikasi
+### 5.3 Status Halaman di URL
+- Pencarian, urutan, nomor halaman, dan filter disimpan di URL (search params).
+- Setiap halaman yang punya pencarian, filter, atau pembagian halaman memakai `validateSearch` dengan Zod.
+- Nilai tidak valid diganti nilai bawaan, bukan error.
 
-- Better Auth mengelola akun dan sesi dengan login **username dan password**. Ikuti dokumentasi resmi Better Auth untuk dukungan username.
-- Tidak ada pendaftaran mandiri. Akun kasir dibuat, diubah, dan dinonaktifkan oleh **admin** (pemilik toko).
-- Akun admin pertama dibuat lewat **seed**: skrip database yang dijalankan sekali oleh developer. Username dan password awal admin tidak ditulis di repositori, tetapi dibaca dari environment variables. Seed juga mengisi pengaturan awal: nama aplikasi Kasiar dan batas kasir 1.
-- Sesi dibaca di root router dan dibagikan lewat context.
-- Kekuatan password dinilai oleh fungsi murni di `lib/` yang dipakai bersama oleh form (indikator dan popover), server (menolak password Lemah), dan seed. Aturannya ada di PRD bagian 5 (Aturan password). Form login tidak memeriksanya.
-- Halaman selain login memerlukan sesi. Pengguna tanpa sesi diarahkan ke halaman login.
-- Dua peran: **admin** dan **kasir**. Menu dan endpoint **Akun Kasir** hanya untuk admin, diperiksa di sisi server. Admin juga boleh memakai fitur kasir dan dapat mengaktifkan kembali akun yang nonaktif. Kasir tidak bisa mengganti password sendiri, hanya admin yang bisa mengubahnya.
+### 5.4 Alur Simpan Data
+1. Pengguna mengisi form lalu menekan Simpan.
+2. Data divalidasi di layar, lalu dikirim ke API dan divalidasi lagi di server dengan Zod.
+3. Jika berhasil: tampil toast berhasil, data React Query yang terkait diperbarui, lalu pengguna kembali ke **halaman sebelumnya** dengan pencarian, filter, dan nomor halaman yang sama.
+4. Jika gagal: tetap di form, tampil toast gagal, isian tidak dihapus.
+5. Pengecualian: setelah Ganti Kata Sandi yang wajib saat login pertama, pengguna masuk ke Dashboard.
 
-## 8. Komponen UI Bersama
+## 6. Model Data
+
+Daftar lengkap tabel dan hubungan ada di `PRD.md` bagian 6. Ringkasan prinsipnya:
+
+- `pengampu_mapel` adalah pusat relasi (guru + kelas + mata pelajaran + tahun ajaran). Jadwal, jurnal, dan kategori penilaian merujuk ke sini.
+- `siswa` dan `kelas` dipisah lewat `anggota_kelas` agar arsip nilai dan absensi tahun lalu tetap utuh saat kenaikan kelas.
+- `presensi_siswa` menempel pada `jurnal_mengajar`.
+- Rantai nilai: `pengampu_mapel` → `kategori_penilaian` → `asesmen` → `nilai_siswa`.
+- Bobot semua `kategori_penilaian` dalam satu penugasan mengajar harus berjumlah 100 persen.
+- Presensi pada tanggal yang sama diperbarui, bukan digandakan.
+
+### Tahap Pengerjaan Tabel
+
+| Tahap | Tabel |
+| --- | --- |
+| MVP | users, tahun_ajaran, kelas, mata_pelajaran, siswa, anggota_kelas, pengampu_mapel, jadwal_mengajar, jurnal_mengajar, presensi_siswa, kategori_penilaian, asesmen, nilai_siswa |
+| Tahap 2 | catatan_sikap |
+| Tahap 3 | perangkat_ajar |
+
+Buat hanya tabel MVP. Kolom `perangkat_ajar_id` pada jurnal dibiarkan kosong sampai Tahap 3.
+
+## 7. Komponen UI Reusable
+
+Dibuat lebih dulu, dipakai di semua halaman.
 
 | Komponen | Perilaku |
-|---|---|
-| Modal | Satu komponen. Di HP muncul dari bawah (bottom), di desktop di tengah (middle). |
-| Modal konfirmasi | Memakai modal yang sama, selalu di tengah di semua ukuran layar. Dipakai untuk konfirmasi aksi dan peringatan stok. Menampilkan ikon sesuai kondisi (lihat 8.2). |
-| Form fields | Satu set kolom isian yang dipakai ulang di semua form. Jenis: teks, password, angka, rupiah, nomor telepon, pilihan, dan tanggal. |
-| Indikator kekuatan password | Bagian dari kolom password: bar bertingkat dan teks Lemah, Sedang, atau Kuat, berwarna token tema. Lihat 8.3. |
-| Popover syarat password | Daftar syarat melayang di atas isian, merah jika belum terpenuhi dan hijau jika terpenuhi. Lihat 8.3. |
-| Data-table | Satu komponen daftar untuk semua halaman: tabel di desktop, kartu di HP, pencarian dan halaman di URL. Lihat 8.4. |
-| Form tambah/edit | Satu form untuk tambah dan edit. Kosong saat tambah, terisi saat edit. |
-| page-header | Judul halaman yang seragam. |
-| header-button | Tombol aksi utama halaman di dalam page-header (misalnya Tambah Barang, Catat Barang Masuk, Tambah Kasir, Simpan di Pengaturan). |
-| Dark mode | Didukung lewat daisyUI, dengan toggle ringkas di navbar dan di sidebar. |
-| Layout | Responsive (HP dan komputer). Navbar di atas dan sidebar untuk navigasi. Menu Akun Kasir dan Pengaturan hanya tampil untuk admin. |
-| Peringatan stok | Ditampilkan di halaman Kasir saat jumlah melebihi stok, memakai modal konfirmasi (di tengah layar) berisi nama barang dan stok yang tersedia. Karena penjualan diblokir, hanya ada tombol untuk menutup. |
-| Empty-state | Komponen reusable untuk daftar atau tabel kosong: ikon (lucide-react), judul, penjelasan singkat, dan tombol langkah berikutnya bila ada. |
-| Loading-state | Skeleton (komponen skeleton daisyUI) untuk tabel, daftar, dan form saat data dimuat, dipicu oleh status pending React Query. |
+| --- | --- |
+| Modal | HP: dari bawah. Desktop: di tengah |
+| use-confirm | Dari Modal, selalu di tengah. Ikon, warna, teks menyesuaikan kondisi (hapus, peringatan, konfirmasi biasa) |
+| Toast | HP: tengah atas. Desktop: pojok kanan atas |
+| Page header + header button | Judul halaman dan tombol aksi |
+| Data table | Pencarian, urutan, halaman. Otomatis memakai empty state dan loading state |
+| Empty state | Ikon dan pesan saat data kosong |
+| Loading state | Skeleton saat memuat |
+| Form fields | Kolom isian seragam dengan label dan pesan error |
+| Password strength indicator | Batang kekuatan: Lemah, Sedang, Kuat, warna mengikuti tema |
+| Password requirements popover | Syarat belum terpenuhi: ikon bulat kosong. Sudah terpenuhi: ikon bulat bercentang hijau |
+| Theme toggle | Ganti tema terang atau gelap |
 
-### 8.1 Tema daisyUI
+### Aturan Kata Sandi
+Minimal 8 karakter, huruf besar, huruf kecil, angka, dan simbol. Aturan yang sama dipakai oleh popover, indicator, dan pemeriksaan di server (Zod).
 
-Warna dan gaya memakai dua tema daisyUI berikut, ditempatkan di file CSS utama Tailwind. Tema **light** menjadi default, tema **dark** dipakai untuk mode gelap (dan mengikuti preferensi sistem lewat `prefersdark`). Toggle di navbar dan sidebar mengalihkan antara keduanya. Jangan mengubah nilai warna atau menambah tema lain tanpa persetujuan Project Owner.
+## 8. Tema Tampilan
 
-```css
-@plugin "daisyui/theme" {
-  name: "light";
-  default: true;
-  color-scheme: light;
-  --color-base-100: oklch(100% 0 0);
-  --color-base-200: oklch(98.5% 0.002 247);
-  --color-base-300: oklch(93% 0.006 250);
-  --color-base-content: oklch(27% 0.03 257);
-  --color-primary: oklch(54% 0.21 262);
-  --color-primary-content: oklch(98% 0.01 262);
-  --color-secondary: oklch(55% 0.03 257);
-  --color-secondary-content: oklch(98% 0.005 257);
-  --color-accent: oklch(62% 0.17 255);
-  --color-accent-content: oklch(98% 0.01 255);
-  --color-neutral: oklch(37% 0.03 257);
-  --color-neutral-content: oklch(98% 0.005 257);
-  --color-info: oklch(62% 0.19 245);
-  --color-info-content: oklch(98% 0.01 245);
-  --color-success: oklch(64% 0.17 155);
-  --color-success-content: oklch(98% 0.02 155);
-  --color-warning: oklch(80% 0.16 80);
-  --color-warning-content: oklch(28% 0.07 80);
-  --color-error: oklch(60% 0.22 25);
-  --color-error-content: oklch(98% 0.01 25);
-  --radius-selector: 0.5rem;
-  --radius-field: 0.5rem;
-  --radius-box: 0.75rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 1px;
-  --depth: 0;
-  --noise: 0;
-}
+- Dua tema DaisyUI: terang (bawaan) dan gelap (otomatis mengikuti perangkat, bisa diganti manual).
+- Warna utama biru. Status: hijau, kuning, merah, biru muda.
+- Pakai file `theme.css` (dilampirkan bersama dokumen ini) apa adanya. Semua warna komponen mengambil dari warna tema, bukan ditulis langsung.
 
-@plugin "daisyui/theme" {
-  name: "dark";
-  prefersdark: true;
-  color-scheme: dark;
-  --color-base-100: oklch(22% 0.015 257);
-  --color-base-200: oklch(17% 0.015 257);
-  --color-base-300: oklch(29% 0.02 257);
-  --color-base-content: oklch(92% 0.01 257);
-  --color-primary: oklch(68% 0.19 262);
-  --color-primary-content: oklch(98% 0.01 262);
-  --color-secondary: oklch(70% 0.03 257);
-  --color-secondary-content: oklch(98% 0.005 257);
-  --color-accent: oklch(74% 0.16 255);
-  --color-accent-content: oklch(15% 0.04 255);
-  --color-neutral: oklch(45% 0.03 257);
-  --color-neutral-content: oklch(95% 0.005 257);
-  --color-info: oklch(72% 0.16 245);
-  --color-info-content: oklch(18% 0.03 245);
-  --color-success: oklch(72% 0.16 155);
-  --color-success-content: oklch(18% 0.04 155);
-  --color-warning: oklch(82% 0.16 80);
-  --color-warning-content: oklch(22% 0.07 80);
-  --color-error: oklch(70% 0.2 25);
-  --color-error-content: oklch(98% 0.01 25);
-  --radius-selector: 0.5rem;
-  --radius-field: 0.5rem;
-  --radius-box: 0.75rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 1px;
-  --depth: 0;
-  --noise: 0;
-}
+## 9. Usulan Struktur Folder
+
+> `[Usulan, boleh disesuaikan AI Builder selama pemisahannya tetap jelas]`
+
+```
+/                     Akar proyek
+├── PRD.md, ARCHITECTURE.md, AGENTS.md
+├── src/
+│   ├── routes/       Halaman dan penjagaan akses (TanStack Router)
+│   ├── components/   Komponen reusable (bagian 7)
+│   ├── features/     Pengelompokan per fitur: jurnal, presensi, nilai, data dasar, dashboard
+│   ├── server/       API Hono, konfigurasi Better Auth
+│   ├── db/           Skema Drizzle dan migrasi
+│   ├── schemas/      Aturan Zod yang dipakai bersama layar dan server
+│   └── styles/       File tema (theme.css)
 ```
 
-### 8.2 Ikon Modal Konfirmasi
+Prinsip: aturan validasi Zod ditulis **sekali** di `schemas/` lalu dipakai di layar dan di server.
 
-Modal konfirmasi menampilkan ikon di bagian atas yang menyesuaikan kondisi. Kondisi dikirim lewat satu properti (variant) pada komponen modal konfirmasi, tidak ditulis ulang di tiap halaman. Warna ikon mengikuti warna tema.
+### Aturan Penamaan
 
-| Kondisi | Contoh pemakaian | Ikon (lucide-react) | Warna tema |
-|---|---|---|---|
-| Peringatan | Stok tidak cukup, menonaktifkan akun | Segitiga peringatan (TriangleAlert) | warning |
-| Bahaya | Menghapus data | Tempat sampah (Trash2) | error |
-| Informasi | Pesan netral | Info | info |
-| Konfirmasi biasa | Pertanyaan "lanjutkan?" | Tanda tanya (CircleHelp) | primary |
-
-Nama ikon mengikuti versi lucide-react yang terpasang. Jika nama berubah, pilih ikon yang setara.
-
-### 8.3 Indikator dan Popover Password
-
-Kolom password (di form akun kasir) menampilkan indikator kekuatan dan popover syarat. Aturan lengkapnya ada di PRD bagian 5 (Aturan password). Penilaian dilakukan oleh satu fungsi murni di `lib/` (menerima password dan username, mengembalikan tingkat Lemah, Sedang, atau Kuat serta status tiap syarat). Fungsi yang sama dipakai oleh form, server, dan seed.
-
-**Indikator kekuatan:** bar bertingkat dan teks **Lemah**, **Sedang**, atau **Kuat**, berwarna token tema (error, warning, success). Tampil saat pengguna mulai mengetik.
-
-**Popover syarat:** daftar melayang di atas isian, muncul saat isian difokuskan dan tertutup saat fokus pindah. Tiap syarat memakai ikon dan teks (tidak hanya warna): merah dengan ikon silang jika belum terpenuhi, hijau dengan ikon centang jika terpenuhi.
-
-| Label di popover | Jenis |
-|---|---|
-| Minimal 8 karakter | Wajib |
-| Tidak sama dengan atau mengandung username | Wajib |
-| Kombinasi huruf besar dan huruf kecil | Disarankan |
-| Mengandung angka | Disarankan |
-| Mengandung simbol | Disarankan |
-| 12 karakter atau lebih | Disarankan |
-
-Form login tidak menampilkan indikator maupun popover.
-
-### 8.4 Data-Table Reusable
-
-Satu komponen `DataTable` (organism) dipakai oleh **semua halaman daftar**. Dibangun di atas TanStack React Table. Halaman hanya mendefinisikan **kolom** (di file `columns.tsx` pada folder fitur itu) dan **sumber data** (dari folder `queries`). Jangan membuat tabel sendiri per halaman.
-
-| Bagian | Fungsi |
-|---|---|
-| `DataTable` | Mode server-side (pembagian halaman dan pencarian dikerjakan server). Tampil sebagai **tabel di desktop** dan **kartu di HP**. |
-| `DataTablePagination` | Kontrol halaman: sebelumnya, berikutnya, nomor halaman, dan total data. |
-| `DataTableSearch` | Kolom pencarian dengan jeda ketik (debounce) agar server tidak dipanggil di setiap ketukan. |
-| `DataTableToolbar` | Wadah di atas daftar: pencarian, filter (bila ada), dan aksi tambahan. |
-| `DataTableStates` | Skeleton saat memuat, empty-state saat kosong, dan tampilan error dengan tombol coba lagi. |
-| `cells` | Sel siap pakai: rupiah, tanggal, badge status (aktif atau nonaktif, Lunas atau Utang), angka dengan satuan, dan aksi baris. |
-
-**Aturan:**
-- **Server-side:** server mengembalikan satu halaman data beserta total. Ukuran halaman **20 baris**.
-- **State di URL:** pencarian (`q`), `halaman`, dan filter lain (misalnya `status`) disimpan sebagai parameter alamat dan divalidasi dengan skema Valibot lewat `validateSearch` TanStack Router. Nilainya bertahan saat halaman disegarkan. Mengubah pencarian atau filter mengembalikan ke halaman 1.
-- **Data lewat `queries`:** komponen tidak memanggil server. Setelah mutation berhasil, daftar dimuat ulang.
-- **Tampilan HP:** tiap baris menjadi kartu. Definisi kolom menandai kolom mana yang menjadi judul kartu dan nilai utama, detail lain tampil kecil di bawahnya, aksi di pojok kartu.
-- **Keadaan:** memuat memakai skeleton (varian baris tabel di desktop dan kartu di HP). Kosong memakai empty-state dengan dua pesan berbeda: belum ada data (dengan tombol tambah bila relevan) dan hasil pencarian kosong. Gagal memakai tampilan error.
-- Hanya token tema daisyUI, tanpa warna tetap.
-
-**Parameter URL per halaman:**
-
-| Halaman | Parameter |
-|---|---|
-| Akun Kasir | `q`, `halaman`, `status` (aktif, nonaktif, semua) |
-| Barang | `q`, `halaman` |
-| Riwayat Barang Masuk | `q` (nama barang), `halaman` |
-| Riwayat Transaksi | `halaman` |
-| Utang | `q` (nama pembeli), `halaman`, `status` (belum lunas sebagai bawaan, atau semua), `pembeli` (pembeli yang sedang dibuka) |
-
-Filter lain hanya ditambah jika diminta Project Owner.
-
-## 9. Konfigurasi dan Lingkungan
-
-Variabel lingkungan (environment variables) yang dibutuhkan, diisi lewat pengaturan Vercel dan file lokal yang **tidak** masuk repositori:
-- URL koneksi database Supabase (PostgreSQL)
-- Kunci rahasia dan alamat dasar untuk Better Auth
-
-Nama variabel pasti mengikuti dokumentasi Drizzle dan Better Auth. Rahasia tidak boleh ditulis di kode atau dokumen.
+- Nama variabel, fungsi, dan komponen: bahasa **Inggris**.
+- Komentar kode: bahasa **Indonesia**.
+- Nama routes (halaman dan API): bahasa **Indonesia**, huruf kecil, dipisah tanda hubung. Contoh: `/masuk`, `/dasbor`, `/jurnal-mengajar`, `/presensi`, `/nilai`, `/api/jurnal-mengajar`.
+- Nama tabel dan kolom database: mengikuti `PRD.md` bagian 6 (Indonesia).
 
 ## 10. Deployment
 
-- Hosting di Vercel (paket gratis). Ketentuan paket gratis Vercel untuk pemakaian komersial perlu dicek Project Owner sebelum dipakai di toko.
-- Database di Supabase (paket gratis). Cek kuota dan kebijakan proyek tidak aktif di situs resmi Supabase.
-- Migrasi database dijalankan lewat Drizzle sebelum rilis.
+- Hosting: Vercel (free tier).
+- Database: PostgreSQL di Supabase (free tier).
+- Rahasia (kunci database, kunci Better Auth) disimpan sebagai pengaturan lingkungan di Vercel, **tidak** ditulis di dalam proyek.
+- Batas paket gratis bisa berubah, cek halaman resmi layanan.
 
-## 11. Di Luar Cakupan MVP
+## 11. Ekspor Dokumen
 
-Cetak struk, pengingat WhatsApp, peringatan stok menipis, laporan dan grafik (TanStack Charts), hak akses lebih rinci selain admin dan kasir, barcode, data pemasok. Lihat PRD bagian 4.2.
+- Ekspor PDF dan Excel (jurnal mengajar, rekap absensi, daftar nilai) dibuat langsung oleh aplikasi memakai pustaka gratis.
+- `[Pustaka ekspor dipilih AI Builder, harus gratis]`
 
-## 12. Pertanyaan Terbuka
+## 12. Di Luar Cakupan (jangan dibangun)
 
-- [ ] Perilaku saat batas jumlah kasir diturunkan di bawah jumlah akun aktif yang ada
-- [ ] Kecocokan seluruh pustaka dengan Redact (diuji saat setup)
+Tahap 2 dan 3 pada `PRD.md`: catatan sikap, kalender akademik, bank materi ajar, perangkat ajar (CP, ATP, Modul Ajar, Prota, Prosem), bank soal, analisis butir soal, dan supervisi digital lanjutan.
+
+## 13. Hal yang Belum Diputuskan
+
+- `[Aturan nilai remedial]`
+- `[Apakah Sakit dan Izin dihitung hadir]`
+- `[Bobot nilai formatif dan sumatif, rentang nilai, batas ketuntasan]`
