@@ -6,7 +6,7 @@
 
 Aplikasi web administrasi guru yang membantu perencanaan pembelajaran, pelaksanaan kelas harian, dan pengolahan nilai siswa, dengan acuan **Kurikulum Merdeka**.
 
-- **Jenjang pendidikan:** `[Jenjang belum ditentukan: SD/SMP/SMA/SMK]`
+- **Jenjang pendidikan:** diisi Admin lewat halaman Pengaturan Sekolah (`/pengaturan/sekolah`).
 - **Masalah yang diselesaikan:** `[Masalah utama belum dijelaskan]`
 - **Platform:** Web (bisa dibuka lewat browser di HP maupun laptop).
 - **Peran pengguna:** Guru, Wali Kelas, Kepala Sekolah, Admin, dan Siswa.
@@ -76,6 +76,7 @@ Aplikasi web administrasi guru yang membantu perencanaan pembelajaran, pelaksana
 6. **Input dan rekap nilai**: nilai formatif (tugas harian, kuis) dan sumatif (tengah dan akhir semester) dengan pembobotan otomatis.
 7. **Ekspor PDF/Excel**: jurnal mengajar, rekap absensi, dan daftar nilai siap cetak.
 8. **Dashboard ringkasan**: jadwal hari ini dan grafik kehadiran siswa.
+9. **Pengaturan**: halaman pengaturan sesuai peran (lihat bagian 4.3).
 
 ### 4.2 Fitur Masa Depan (JANGAN dikerjakan dulu)
 
@@ -96,6 +97,29 @@ Aplikasi web administrasi guru yang membantu perencanaan pembelajaran, pelaksana
 
 > **Instruksi untuk AI Builder:** Kerjakan hanya Fitur MVP. Jangan membuat fitur dari daftar Masa Depan.
 
+### 4.3 Pengaturan (Routes)
+
+Nilai yang bisa berbeda antar sekolah dibuat sebagai **pengaturan di dalam aplikasi**, bukan ditulis tetap di kode. Dengan begitu Admin atau Guru bisa mengaturnya sendiri tanpa menunggu programmer.
+
+| Route | Pengguna | Isi |
+| --- | --- | --- |
+| `/pengaturan` | Semua peran | Menu pengaturan. Hanya menampilkan menu yang boleh dibuka oleh perannya |
+| `/pengaturan/akun` | Semua peran | Profil (nama, email atau NISN, peran; hanya dibaca), tombol menuju `/ganti-kata-sandi`, dan Theme toggle |
+| `/pengaturan/sekolah` | Admin | Nama sekolah dan jenjang pendidikan |
+| `/pengaturan/tahun-ajaran` | Admin | Tambah, ubah, hapus tahun ajaran dan semester, serta tandai satu yang **aktif** (hanya boleh satu) |
+| `/pengaturan/penilaian` | Admin | Rentang nilai (terendah dan tertinggi), batas ketuntasan, dan aturan nilai remedial (menggantikan nilai awal, atau dibatasi nilai maksimal) |
+| `/pengaturan/presensi` | Admin | Apakah status Sakit dihitung hadir, dan apakah status Izin dihitung hadir |
+| `/pengaturan/pengguna` | Admin | Daftar akun, membuat akun (Guru, Siswa, Kepala Sekolah, Admin), generate dan generate ulang kata sandi |
+| `/pengaturan/kategori-penilaian` | Guru (termasuk Wali Kelas) | Kelola kategori penilaian dan bobot persen untuk tiap kelas dan mata pelajaran yang diampu. Total bobot wajib 100 persen |
+
+**Aturan menu:** Wali Kelas memakai menu yang sama dengan Guru. Kepala Sekolah dan Siswa hanya melihat `/pengaturan/akun`. Jika pengguna membuka route yang bukan haknya, tampilkan halaman tanpa akses. Pemeriksaan juga dilakukan di server.
+
+> **Instruksi untuk AI Builder:**
+> - Semua pengaturan Admin disimpan di tabel `pengaturan_sekolah` (satu baris), kecuali tahun ajaran yang memakai tabel `tahun_ajaran`.
+> - **Jangan mengisi nilai bawaan sendiri** untuk rentang nilai, batas ketuntasan, aturan remedial, dan aturan Sakit/Izin. Biarkan kosong sampai Admin mengisinya.
+> - Selama pengaturan yang dibutuhkan belum diisi, fitur terkait (input nilai, persentase kehadiran) menampilkan empty state dengan tombol menuju halaman pengaturan yang tepat.
+> - Fitur Guru tidak bisa dipakai sebelum ada tahun ajaran yang aktif.
+
 ## 5. Panduan Logika Aplikasi
 
 - **Login:** Staf (Guru, Kepala Sekolah, Admin) masuk dengan **email** dan kata sandi. Siswa masuk dengan **NISN** dan kata sandi. Saat tombol Masuk ditekan, cocokkan dengan data akun. Jika cocok, arahkan ke Dashboard sesuai peran. Jika tidak cocok, tampilkan pesan "Email/NISN atau kata sandi salah". `[Usulan: satu kolom isian berlabel Email atau NISN untuk semua pengguna]`
@@ -104,8 +128,8 @@ Aplikasi web administrasi guru yang membantu perencanaan pembelajaran, pelaksana
 - **Pembatasan akses:** Guru hanya melihat dan mengubah data kelas dan mata pelajaran yang ia ampu. Wali Kelas hanya **membaca** data kelas perwaliannya. Kepala Sekolah **membaca** semua data dan memantau kelengkapan. Admin mengelola data dasar dan akun pengguna. Admin juga boleh melihat jurnal, presensi, dan nilai. Siswa hanya membaca data dirinya sendiri.
 - **Jurnal mengajar:** Saat guru memilih jadwal dan menekan Simpan, simpan tanggal, kelas, mata pelajaran, materi, catatan kejadian, dan refleksi sebagai satu entri jurnal.
 - **Presensi:** Saat guru memilih kelas, mata pelajaran, dan tanggal, tampilkan daftar siswa. Saat Simpan ditekan, simpan status tiap siswa. Jika presensi tanggal itu sudah ada, perbarui, jangan buat data ganda.
-- **Persentase kehadiran:** Jumlah pertemuan siswa berstatus Hadir dibagi total pertemuan, dikali 100 persen, dihitung per bulan dan per semester. `[Belum ditentukan: apakah Sakit dan Izin dihitung sebagai hadir]`
-- **Pembobotan nilai:** Nilai akhir adalah jumlah dari nilai tiap komponen dikali bobotnya. `[Bobot formatif dan sumatif belum ditentukan]`. Tolak nilai kosong atau di luar rentang `[Rentang nilai belum ditentukan]`.
+- **Persentase kehadiran:** Jumlah pertemuan siswa berstatus Hadir dibagi total pertemuan, dikali 100 persen, dihitung per bulan dan per semester. Apakah Sakit dan Izin dihitung hadir mengikuti `/pengaturan/presensi`.
+- **Pembobotan nilai:** Nilai akhir adalah jumlah dari nilai tiap komponen dikali bobotnya. Bobot mengikuti kategori penilaian yang diatur Guru di `/pengaturan/kategori-penilaian`. Tolak nilai kosong atau di luar rentang yang diatur di `/pengaturan/penilaian`.
 - **Ekspor:** Saat tombol Unduh ditekan, buat file PDF atau Excel dari data yang sedang ditampilkan, memakai pustaka gratis (tanpa layanan berbayar).
 - **Pemantauan Kepala Sekolah:** Tampilkan status kelengkapan per guru: sudah atau belum mengisi jurnal, presensi, dan nilai pada periode yang dipilih.
 - **Konfirmasi hapus:** Sebelum menghapus data apa pun, tampilkan pesan konfirmasi.
@@ -131,6 +155,7 @@ Database menyimpan semua data aplikasi dalam tabel-tabel yang saling terhubung (
 | kategori_penilaian | Jenis penilaian (misalnya Tugas Harian, SAS) beserta bobot persennya | MVP |
 | asesmen | Satu sesi ulangan atau tugas: judul, tanggal, batas ketercapaian | MVP |
 | nilai_siswa | Nilai awal, nilai remedial, nilai akhir, dan catatan per siswa | MVP |
+| pengaturan_sekolah | Satu baris berisi nama sekolah, jenjang, rentang nilai, batas ketuntasan, aturan nilai remedial, serta apakah Sakit dan Izin dihitung hadir `[Usulan tabel baru]` | MVP |
 | catatan_sikap | Catatan positif, pelanggaran, atau konseling siswa | Tahap 2 |
 | perangkat_ajar | CP/ATP, Modul Ajar, Prota, Prosem, LKPD beserta status review | Tahap 3 |
 
@@ -149,7 +174,6 @@ Database menyimpan semua data aplikasi dalam tabel-tabel yang saling terhubung (
 - Pastikan bobot semua kategori penilaian dalam satu penugasan mengajar berjumlah 100 persen.
 - Peran **Wali Kelas** tidak disimpan sebagai peran akun, melainkan ditentukan dari kolom wali kelas di tabel kelas.
 - Peran akun: admin, kepala_sekolah, guru, dan **siswa** (tambahkan peran siswa ke daftar peran pada ERD). Akun siswa dihubungkan ke tabel `siswa` lewat **NISN**, dan NISN dipakai sebagai pengenal login siswa. Cara teknis agar siswa bisa login dengan NISN (bukan email) ditentukan AI Builder, tetap memakai Better Auth.
-- `[Aturan nilai remedial belum ditentukan: apakah menggantikan nilai awal atau dibatasi nilai maksimal tertentu]`
 
 ## 7. Tech-Stack dan Komponen
 
@@ -236,12 +260,20 @@ Aplikasi memiliki dua tema DaisyUI, yaitu terang dan gelap.
 
 > **Instruksi untuk AI Builder:** Pakai file `theme.css` yang dilampirkan bersama dokumen ini apa adanya. Jangan mengubah nilai warna atau menambah tema lain. Semua warna komponen (termasuk indicator kata sandi dan toast) harus mengambil dari warna tema, bukan warna yang ditulis langsung.
 
+### 7.7 React Query sebagai Jembatan Data
+
+TanStack React Query menjadi satu-satunya jalur antara layar dan server. Istilah sederhananya: *query* adalah cara aplikasi **mengambil** data (misalnya daftar siswa), dan *mutation* adalah cara aplikasi **mengubah** data (misalnya menyimpan nilai atau menghapus jurnal).
+
+> **Instruksi untuk AI Builder:**
+> - Komponen dan halaman tidak boleh memanggil server sendiri. Semua lewat query dan mutation milik fitur masing-masing.
+> - Setelah mutation berhasil: segarkan data terkait, tampilkan toast berhasil, lalu kembali ke halaman sebelumnya.
+> - Jika gagal: tampilkan toast gagal, tetap di form, jangan hapus isian pengguna.
+> - Saat memuat tampilkan Loading state, saat kosong tampilkan Empty state, dan nonaktifkan tombol Simpan selama proses berjalan.
+> - Pencarian, urutan, halaman, dan filter dari URL ikut menjadi bagian kunci query.
+
 ## 8. Hal yang Masih Perlu Dilengkapi
 
-- `[Jenjang dan nama sekolah]`
 - `[Masalah utama yang ingin diselesaikan]`
 - `[Konfirmasi pembagian MVP, Tahap 2, dan Tahap 3]`
-- `[Bobot nilai formatif dan sumatif]`
-- `[Apakah Sakit dan Izin dihitung hadir]`
-- `[Aturan nilai remedial]`
-- `[Rentang nilai dan batas ketuntasan]`
+- `[Siapa yang mengisi jadwal mengajar: Admin atau Guru]`
+- `[Aturan pemetaan jumlah syarat kata sandi ke tingkat Lemah, Sedang, Kuat]`
