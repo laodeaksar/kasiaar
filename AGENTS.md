@@ -1,85 +1,134 @@
 # AGENTS.md
 
-Petunjuk untuk AI Agent (Cursor, Bolt.new, Lovable, Claude Code, dll) yang mengerjakan aplikasi pencatatan stok sembako. Pemilik proyek (Project Owner) **bukan programmer**, jadi jelaskan hasil kerja dengan bahasa sederhana.
+Panduan kerja untuk AI Coding Agent (Cursor, Bolt.new, Lovable, dan sejenisnya) pada proyek **Aplikasi Web Administrasi Guru**.
 
-## Dokumen Wajib Dibaca
+Project Owner **bukan programmer**. Jelaskan hasil kerja dengan bahasa sederhana dan hindari istilah teknis tanpa penjelasan singkat.
 
-1. `PRD.md`: apa yang dibangun dan aturan bisnisnya.
-2. `ARCHITECTURE.md`: bagaimana dibangun.
+## 1. Dokumen Acuan
 
-Jika dokumen bertentangan, `PRD.md` menang untuk soal fungsi, `ARCHITECTURE.md` menang untuk soal teknis.
+Baca sebelum mengerjakan apa pun:
 
-## Aturan Utama
+1. `PRD.md`: apa yang dibangun dan fitur apa yang boleh dikerjakan.
+2. `ARCHITECTURE.md`: bagaimana aplikasi disusun.
 
-1. **Kerjakan hanya fitur MVP** (PRD bagian 4.1), urut: Login, Akun Kasir dan Pengaturan (admin), Data Barang, Barang Masuk, Kasir, Utang. Jangan menambah fitur dari bagian 4.2 (fitur masa depan).
-2. **Jangan mengarang.** Bagian bertanda `[...]` di dokumen berarti belum diputuskan. Berhenti dan tanyakan ke Project Owner, jangan menebak hal yang tidak tertulis di dokumen.
-3. **Hanya layanan gratis.** Jangan menambah layanan atau paket berbayar. Jika perlu layanan baru, tanyakan dulu.
-4. **Jangan mengganti tech-stack** tanpa persetujuan Project Owner.
-5. **Jangan menulis rahasia** (kunci, kata sandi, URL database) di kode atau repositori. Pakai environment variables.
+Jika dokumen bertentangan, ikuti `PRD.md`.
 
-## Tech-Stack
+## 2. Aturan Utama
 
-TanStack React Start, TanStack Redact, TanStack React Form + Valibot, TanStack React Table, TanStack React Query, TanStack Charts (hanya jika ada laporan), Tailwind CSS + daisyUI, lucide-react, Better Auth, Hono (di dalam proyek Start), Drizzle, PostgreSQL di Supabase (hanya database, bukan login), hosting Vercel.
+1. **Kerjakan hanya Fitur MVP** (`PRD.md` bagian 4.1). Jangan membuat fitur Tahap 2 atau Tahap 3, dan jangan membuat tabel database untuknya.
+2. **Jangan mengarang data atau keputusan.** Bagian bertanda `[...]` belum diputuskan. Berhenti dan tanyakan ke Project Owner. Jangan menebak angka, bobot, aturan nilai, atau nama.
+3. **Tanpa layanan berbayar.** Pakai hanya layanan dengan paket gratis yang tercantum di `PRD.md` bagian 7. Minta persetujuan sebelum menambah layanan atau paket baru.
+4. **Jangan menambah teknologi di luar tech-stack** tanpa persetujuan. Jika perlu pustaka tambahan (misalnya untuk ekspor PDF/Excel), pilih yang gratis dan jelaskan alasannya.
+5. **Jangan menyimpan rahasia di dalam proyek** (kunci database, kunci login). Pakai pengaturan lingkungan.
+6. **Kerjakan bertahap.** Selesaikan satu fitur, pastikan berjalan, baru lanjut. Jangan mengubah banyak bagian sekaligus.
 
-Catatan Redact: masih versi 0. Ikuti panduan setup resminya untuk TanStack Start. Jika ada pustaka yang bermasalah dengan Redact, hentikan dan laporkan, jangan diam-diam mengganti Redact.
+## 3. Tech-Stack
 
-## Konvensi Kode
+TanStack Start + TanStack Redact, TanStack Router (SSR) + Router SSR Query, React Query, React Form, React Table, React Store, TanStack Charts, Hono, Drizzle, PostgreSQL (Supabase), Better Auth, Zod + @hono/zod-validator, Tailwind CSS + DaisyUI, Lucide, Vercel.
 
-**Alur data**
-- Semua pengambilan dan perubahan data memakai React Query.
-- Routes **tidak** memanggil server langsung. Routes hanya mengakses data lewat folder `queries`.
-- Session dan queryClient dibagikan lewat `createRootRouteWithContext`.
-- Skema Valibot yang sama dipakai di form dan di API.
+**Hono berjalan di dalam TanStack Start.** Hanya ada satu proyek dan satu deployment. Jangan membuat server terpisah.
 
-**Komponen**
-- Modal reusable: di HP muncul dari bawah, di desktop di tengah.
-- Dialog konfirmasi (termasuk peringatan stok): memakai modal yang sama, selalu di tengah, dengan ikon sesuai kondisi (peringatan, bahaya, informasi, atau konfirmasi biasa) sesuai `ARCHITECTURE.md` bagian 8.2.
-- Form fields reusable: jangan membuat input baru jika sudah ada yang bisa dipakai ulang.
-- Satu form untuk tambah dan edit. Jangan membuat dua form terpisah.
-- Gunakan `page-header` dan `header-button` untuk setiap halaman. header-button berisi aksi utama halaman itu.
-- Dukung dark mode dengan toggle ringkas di navbar dan di sidebar.
-- Setiap daftar atau tabel wajib punya empty-state yang informatif: ikon, penjelasan singkat, dan tombol langkah berikutnya bila ada.
-- Semua daftar memakai satu `DataTable` reusable (`ARCHITECTURE.md` bagian 8.4): tabel di desktop, kartu di HP, pencarian dan halaman tersimpan di URL. Jangan membuat tabel sendiri per halaman. Tiap fitur hanya mendefinisikan `columns.tsx`.
-- Setiap data yang dimuat wajib punya loading-state berupa skeleton, bukan layar kosong atau teks "Loading".
+## 4. Aturan Kode dan Struktur
 
-**Struktur folder**
-- Ikuti struktur folder di `ARCHITECTURE.md` bagian 3 (sudah disetujui Project Owner). Komponen disusun atomic dan bernama semantik (atoms, molecules, organisms).
+### Hak akses
+- Pembatasan akses **wajib di server (API)**. Menyembunyikan menu di layar tidak cukup.
+- Guru hanya mengakses data kelas dan mata pelajaran yang ia ampu. Wali Kelas hanya membaca data kelas perwaliannya. Siswa hanya membaca data dirinya sendiri.
+- Kepala Sekolah dan Admin adalah **dua peran terpisah**. Kepala Sekolah hanya membaca semua data dan memantau kelengkapan. Admin mengelola data dasar dan akun pengguna. Admin juga boleh melihat jurnal, presensi, dan nilai.
+- Daftar peran akun: admin, kepala_sekolah, guru, siswa.
+- Wali Kelas bukan peran akun. Statusnya ditentukan dari kolom wali kelas di tabel `kelas`.
 
-## Aturan Bisnis yang Tidak Boleh Dilanggar
+### Akun dan login
+- Satu sistem akun saja: tabel `users` digabung dengan tabel pengguna Better Auth. NIP dan peran ditambahkan di sana. Jangan buat kolom kata sandi sendiri.
+- **Tidak ada pendaftaran mandiri.** Akun Guru dan Siswa dibuat oleh Admin.
+- Kata sandi dibuat lewat tombol **Generate** di halaman Admin. Pembuatannya dilakukan di server (acak, memenuhi syarat: minimal 8 karakter, huruf besar, huruf kecil, angka, simbol). Tampilkan satu kali dengan tombol Salin dan jangan simpan dalam bentuk teks biasa. Reset dilakukan Admin dengan generate ulang. `[Usulan, perlu konfirmasi]`
+- **Login:** staf (guru, kepala sekolah, admin) memakai email dan kata sandi. Siswa memakai **NISN** dan kata sandi. Akun siswa dihubungkan ke tabel `siswa` lewat NISN. Tetap memakai Better Auth. `[Usulan: satu kolom isian Email atau NISN]`
+- **Ganti kata sandi:** semua pengguna boleh mengganti kata sandi sendiri di `/ganti-kata-sandi` (kata sandi lama, baru, konfirmasi, dengan password strength indicator dan requirements popover). Kata sandi hasil generate **wajib diganti saat login pertama**: simpan status wajib ganti di tabel pengguna, bawa lewat session di router context, dan selama aktif arahkan pengguna hanya ke halaman Ganti Kata Sandi. Berlaku juga setelah generate ulang dan untuk Admin dari seed. Setelah berhasil, status dicabut dan pengguna masuk ke Dashboard. `[Usulan, perlu konfirmasi]`
+- Akun Admin **pertama** dibuat lewat **seed** (skrip sekali jalan). Email dan kata sandi awalnya dari pengaturan lingkungan, bukan ditulis di kode, dan harus memenuhi aturan kata sandi. Setelah itu Admin membuat akun Admin lain dan Kepala Sekolah. `[Usulan, perlu konfirmasi]`
 
-- Barang masuk menambah stok. Penjualan mengurangi stok.
-- Perubahan stok dan pencatatan transaksi dilakukan dalam satu transaksi database.
-- Uang disimpan sebagai bilangan bulat rupiah.
-- Jumlah harus lebih dari nol. Penjualan melebihi stok ditolak.
-- Transaksi utang wajib punya pembeli. Pembayaran utang tidak boleh melebihi sisa utang.
-- Sisa utang dihitung dari transaksi utang dikurangi pembayaran, bukan disimpan terpisah.
-- Semua aturan ditegakkan di API, bukan hanya di form.
-- Semua endpoint selain login memerlukan sesi valid.
-- Login memakai username dan password. Tidak ada pendaftaran mandiri. Hanya admin (pemilik toko) yang boleh membuat, mengubah, dan menonaktifkan akun kasir, diperiksa di API. Akun tidak dihapus dan bisa diaktifkan kembali oleh admin. Kasir tidak bisa mengganti password sendiri. Admin juga boleh memakai fitur kasir. Akun admin pertama dibuat lewat seed dengan kredensial awal dari environment variables.
-- Satuan barang hanya: kg (eceran), butir (telur eceran), rak (telur), pcs, dan karung (beras 50, 25, 10, 5 kg). Tiap ukuran karung adalah barang terpisah. Rak dan butir adalah barang yang berbeda. Jangan menambah satuan lain dan jangan membuat konversi stok otomatis antar satuan (rak ke butir, karung ke kg).
-- Penjualan yang melebihi stok (termasuk stok nol) harus menampilkan peringatan dalam bentuk modal konfirmasi (komponen confirm, di tengah layar) dan **diblokir**, tidak boleh dilanjutkan.
-- Nomor telepon pembeli dicatat dan bersifat opsional.
-- Password harus memenuhi aturan di PRD bagian 5 (Aturan password). Password Lemah ditolak di layar dan di server, dan form login tidak memeriksanya. Kolom password menampilkan indikator kekuatan dan popover syarat (ARCHITECTURE.md bagian 8.3).
-- Harga beli tidak dicatat dan tidak ditampilkan.
-- Nama aplikasi (nilai awal: Kasiar) dan batas jumlah akun kasir (nilai awal: 1) disimpan di pengaturan database, dan hanya admin yang boleh mengubahnya. Jangan menulis nama aplikasi tetap di kode, baca dari pengaturan.
-- Batas jumlah kasir hanya menghitung akun kasir aktif. Pembuatan akun kasir baru dan pengaktifan kembali akun nonaktif ditolak jika batas tercapai. Perilaku saat batas diturunkan di bawah jumlah akun aktif belum diputuskan, tanyakan Project Owner.
+### Router
+- Session dan queryClient disediakan lewat `createRootRouteWithContext`. Ambil session satu kali, jangan ambil ulang di tiap halaman.
+- Halaman yang butuh login memeriksa session dari context. Belum login → halaman Masuk. Peran tidak berhak → halaman tanpa akses.
+- Setiap halaman dengan pencarian, filter, atau pembagian halaman memakai `validateSearch` dengan Zod. Nilai tidak valid diganti nilai bawaan, bukan error.
 
-## Cara Bekerja
+### Validasi
+- Semua data masuk divalidasi dengan Zod di server.
+- Aturan Zod ditulis **sekali** lalu dipakai di layar dan server.
 
-1. Kerjakan satu fitur sampai berfungsi sebelum pindah ke fitur berikutnya.
-2. Sebelum mulai, sebutkan singkat apa yang akan dikerjakan.
-3. Jalankan aplikasi dan uji alur utamanya sebelum menyatakan selesai.
-4. Setelah selesai, laporkan dalam bahasa sederhana: apa yang jadi, cara mencobanya, dan apa yang belum.
-5. Jika menemukan hal di dokumen yang kurang jelas atau bertentangan, tanyakan, jangan menebak.
+### Database
+- Perubahan tabel lewat migrasi Drizzle.
+- Nama tabel mengikuti `PRD.md` bagian 6 (huruf kecil dengan garis bawah).
+- Bobot `kategori_penilaian` dalam satu penugasan mengajar harus berjumlah 100 persen.
+- Presensi pada tanggal yang sama diperbarui, bukan digandakan.
 
-## Tampilan
+### Perilaku saat menyimpan
+- Berhasil: toast berhasil, lalu kembali ke **halaman sebelumnya** dengan pencarian, filter, dan nomor halaman yang sama.
+- Gagal: tetap di form, toast gagal, isian tidak dihapus.
+- Sebelum menghapus data apa pun, tampilkan `use-confirm`.
 
-- Bahasa antarmuka: Bahasa Indonesia.
-- Sederhana, tombol besar, minim langkah, nyaman dipakai kasir di HP maupun komputer.
-- Layout responsive dengan navbar dan sidebar. Menu Akun Kasir dan Pengaturan hanya tampil untuk admin.
-- Format uang dalam rupiah.
-- Pakai tema daisyUI light dan dark persis seperti di `ARCHITECTURE.md` bagian 8.1. Jangan mengubah warna atau menambah tema lain.
+## 5. Komponen Reusable
 
-## Di Luar Cakupan
+**Buat lebih dulu, lalu pakai di semua halaman.** Jangan membuat versi tersendiri di tiap halaman.
 
-Cetak struk, pengingat WhatsApp, peringatan stok menipis, laporan dan grafik, hak akses lebih rinci selain admin dan kasir, barcode, data pemasok.
+- Modal: HP dari bawah, desktop di tengah
+- use-confirm: selalu di tengah; ikon, warna, teks menyesuaikan kondisi (hapus, peringatan, konfirmasi biasa)
+- Toast: HP tengah atas, desktop pojok kanan atas
+- Page header dan header button
+- Data table: otomatis memakai empty state dan loading state
+- Empty state (ikon dan pesan)
+- Loading state (skeleton)
+- Form fields
+- Password strength indicator: Lemah, Sedang, Kuat
+- Password requirements popover: belum terpenuhi = bulat kosong, sudah = bulat bercentang hijau
+- Theme toggle
+
+Syarat kata sandi: minimal 8 karakter, huruf besar, huruf kecil, angka, simbol. Aturan sama dipakai di popover, indicator, dan server.
+
+## 6. Tampilan
+
+- Seluruh teks antarmuka berbahasa **Indonesia**.
+- Utamakan tampilan **HP** (mobile first), lalu pastikan nyaman di desktop.
+- Dua tema DaisyUI: terang (bawaan) dan gelap (mengikuti perangkat, bisa diganti manual).
+- Pakai file `theme.css` yang dilampirkan apa adanya (salin ke folder styles dan impor di CSS utama). Jangan ubah nilai warna atau tambah tema. Semua warna komponen mengambil dari warna tema, bukan ditulis langsung.
+- Ikon memakai Lucide.
+
+## 6.1 Bahasa Kode dan Penamaan
+
+- **Nama variabel, fungsi, dan komponen:** bahasa **Inggris**.
+- **Komentar kode:** bahasa **Indonesia**.
+- **Nama routes (alamat halaman dan alamat API):** bahasa **Indonesia**, huruf kecil, dipisah tanda hubung. Contoh: `/masuk`, `/dasbor`, `/jurnal-mengajar`, `/presensi`, `/nilai`, `/api/jurnal-mengajar`.
+- **Nama tabel dan kolom database:** mengikuti `PRD.md` bagian 6 (Indonesia, huruf kecil dengan garis bawah). `[Konfirmasi: nama variabel di kode yang merujuk ke tabel tetap bahasa Inggris, misalnya tabel jurnal_mengajar menjadi teachingJournal. Jika tidak setuju, kabari Project Owner.]`
+- **Teks antarmuka** untuk pengguna tetap bahasa Indonesia.
+
+## 7. Urutan Kerja yang Disarankan
+
+1. Siapkan proyek, tema, dan komponen reusable.
+2. Database (hanya tabel MVP) dan Better Auth.
+3. Login, router context, dan penjagaan halaman berdasarkan peran.
+4. Data dasar (kelas, siswa, mata pelajaran, penugasan guru).
+5. Jadwal mengajar sederhana.
+6. Jurnal mengajar dan presensi.
+7. Input dan rekap nilai.
+8. Ekspor PDF/Excel.
+9. Dashboard (jadwal hari ini, grafik kehadiran, pemantauan kelengkapan).
+
+Berhenti dan tanyakan jika menemukan tanda `[...]` yang menghalangi langkah berikutnya.
+
+## 8. Checklist Sebelum Melaporkan Selesai
+
+- [ ] Hanya fitur MVP yang dibuat.
+- [ ] Hak akses diperiksa di server untuk setiap peran.
+- [ ] Kata sandi hasil generate memenuhi semua syarat dan hanya tampil satu kali.
+- [ ] Pengguna dengan status wajib ganti kata sandi tidak bisa membuka halaman lain.
+- [ ] Semua data masuk divalidasi dengan Zod di server.
+- [ ] Komponen reusable dipakai, tidak ada duplikat.
+- [ ] Halaman dengan filter memakai `validateSearch`.
+- [ ] Setelah Simpan kembali ke halaman sebelumnya.
+- [ ] Tampilan nyaman di HP, tema terang dan gelap berfungsi.
+- [ ] Tidak ada layanan berbayar, tidak ada rahasia tertulis di proyek.
+- [ ] Tidak ada data karangan. Semua `[...]` yang belum terjawab sudah ditanyakan.
+
+## 9. Cara Melaporkan ke Project Owner
+
+- Gunakan bahasa sederhana dan semi formal.
+- Sebutkan apa yang sudah jadi, apa yang belum, dan apa yang perlu diputuskan Project Owner.
+- Jika harus memakai istilah teknis, beri penjelasan singkat dalam kurung.
